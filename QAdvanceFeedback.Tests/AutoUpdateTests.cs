@@ -74,7 +74,7 @@ namespace QAdvanceFeedback.Tests
         }
 
         [Fact]
-        public void The_check_thread_only_sets_the_view_model_and_the_bindings_hear_it()
+        public async Task The_check_thread_only_sets_the_view_model_and_the_bindings_hear_it()
         {
             UpdateStatusViewModel s = UpdateStatusViewModel.Current;
             var heard = new List<string>();
@@ -82,7 +82,7 @@ namespace QAdvanceFeedback.Tests
             s.PropertyChanged += Handler;
             try
             {
-                Task.Run(() => s.Set("1.3.0.0", "1.4.0.0", false, string.Empty)).Wait();
+                await Task.Run(() => s.Set("1.3.0.0", "1.4.0.0", false, string.Empty));
             }
             finally { s.PropertyChanged -= Handler; }
             Assert.Contains(nameof(UpdateStatusViewModel.HasNewVersion), heard);

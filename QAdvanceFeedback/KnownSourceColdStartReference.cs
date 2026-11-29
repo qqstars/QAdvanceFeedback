@@ -37,6 +37,11 @@ namespace QAdvanceFeedback
         /// preset the driver edited their way in from.
         /// </summary>
         Custom = 4,
+
+        /// <summary>1.3.1: this plugin's own Raw Telemetry tier ("Internal (Lock / Slip Raw Telemetry)",
+        /// <c>QAdvanceFeedback.WheelLock.RawTelemetry.*</c>) - a longitudinal slip ratio for a game with wheel speed /
+        /// RPS data (Viper-like reference: Lock 15, Slip 10), Raw's sensitivity calculation otherwise (Raw's reference).</summary>
+        QAdvanceFeedbackRawTelemetry = 5
     }
 
     /// <summary>
@@ -143,9 +148,44 @@ namespace QAdvanceFeedback
         /// identity cold start, rather than borrowing a number from whichever provider happened to be
         /// listed first.
         /// </summary>
+        /// <summary>
+        /// 1.3.1 (owner, 2026-11-28/29): whether the CURRENT game is CONFIRMED to report real wheel speed or wheel RPS - its
+        /// Raw Telemetry identity then carries the ratio marker (the learning key's "isFallback = false" flag) and the
+        /// manual defaults are the Viper-like ones. The cold-start reference itself follows the KEY's flag
+        /// (<see cref="TryGetSMax"/>). Set by the plugin (remembered per game, one way only, so the menu shows the right
+        /// defaults after a restart); false with no plugin.
+        /// </summary>
+        public static Func<bool> CurrentGameHasRatioData { get; set; } = () => false;
+
+        /// <summary>The Raw Telemetry reference on a game with wheel speed / RPS data - the same as Viper's (a raw slip
+        /// ratio: a tyre passes its peak around 10-20 % slip; a driven wheel breaks traction earlier than a braked one
+        /// locks, so Slip sits below Lock).</summary>
+        public const double LockRatioSMax = 15.0;
+        public const double SlipRatioSMax = 10.0;
+
+        /// <summary>Whether the current game is confirmed to report real wheel speed / RPS (false with no plugin, or on any
+        /// failure) - the switch for the ratio marker of a Raw Telemetry identity (<c>SourceIdentity.RatioMarker</c>).</summary>
+        public static bool CurrentGameIsRatio()
+        {
+            try { return CurrentGameHasRatioData?.Invoke() ?? false; }
+            catch (Exception) { return false; }
+        }
+
         public static KnownFeedbackSource Classify(string sourceIdentity, bool isLockChannel)
         {
             if (string.IsNullOrWhiteSpace(sourceIdentity)) return KnownFeedbackSource.Unknown;
+
+            // 1.3.1: the Raw Telemetry tier - its own channel prefix (checked first: "WheelLock.Raw." never matches it),
+            // window marker ignored (a reference is per source TYPE).
+            string ratioMarker = isLockChannel ? PublishedPropertyNames.RatioLockPrefix : PublishedPropertyNames.RatioSlipPrefix;
+            string[] ratioWheels = Core.Normalized.SourceIdentity.WithoutWindow(sourceIdentity).Split(new[] { '~' }, StringSplitOptions.None);
+            if (ratioWheels.Length == 4)
+            {
+                bool allRatio = true;
+                foreach (string wheel in ratioWheels)
+                    if (wheel.IndexOf(ratioMarker, StringComparison.OrdinalIgnoreCase) < 0) allRatio = false;
+                if (allRatio) return KnownFeedbackSource.QAdvanceFeedbackRawTelemetry;
+            }
 
             // Matching the CHANNEL's own Raw prefix (not merely "Raw") keeps a channel deliberately
             // pointed at the OTHER channel's Raw output out of this table - a cross-wiring whose SMax
@@ -224,6 +264,13 @@ namespace QAdvanceFeedback
                     return true;
                 case KnownFeedbackSource.ViperLngWheelSlip:
                     smax = isLockChannel ? LockViperSMax : SlipViperSMax;
+                    return true;
+                // The key's own flag decides (owner, 2026-11-29): a key learned on a confirmed wheel-data game carries the
+                // ratio marker and takes the ratio reference; an unmarked one was learned on the fallback and takes Raw's.
+                case KnownFeedbackSource.QAdvanceFeedbackRawTelemetry:
+                    smax = Core.Normalized.SourceIdentity.HasRatioMarker(sourceIdentity)
+                        ? (isLockChannel ? LockRatioSMax : SlipRatioSMax)
+                        : (isLockChannel ? LockRawSMax : SlipRawSMax);
                     return true;
                 default:
                     smax = 0.0;

@@ -177,11 +177,20 @@ namespace QAdvanceFeedback.Settings
             object before = Read(s, field, game, tier);
             if (Equals(before, value)) return false;
 
+            // 1.3.1: a source switch can move the OTHER channel too (the two Internal types are kept in step) - both
+            // fields are then broadcast, so the other channel's panel and tab follow.
+            SettingField? partner = field == SettingField.LockSourceMode ? SettingField.SlipSourceMode
+                : field == SettingField.SlipSourceMode ? SettingField.LockSourceMode : (SettingField?)null;
+            object partnerBefore = partner.HasValue ? Read(s, partner.Value, game, tier) : null;
+
             Write(s, field, value, game, tier);
             if (Equals(before, Read(s, field, game, tier))) return false;   // clamped back, or refused (invalid key data)
 
             ApplyAndSave(s);
-            Raise(new[] { field }, origin);
+            if (partner.HasValue && !Equals(partnerBefore, Read(s, partner.Value, game, tier)))
+                Raise(new[] { field, partner.Value }, origin);
+            else
+                Raise(new[] { field }, origin);
             return true;
         }
 
@@ -562,6 +571,14 @@ namespace QAdvanceFeedback.Settings
                 s.KeyDataPointDefaults.SeedCustomFrom(KeyDataPointSettings.ClassifyExact(identity, isLock), isLock);
             }
             channel.SwitchSourceMode(mode, isLock);
+
+            // 1.3.1 (owner, 2026-11-28): the two Internal types are KEPT IN STEP across Lock and Slip whenever BOTH
+            // channels are on an Internal type - the Slip channel's internal learning borrows from the Lock channel's,
+            // and must borrow across the same type (the same scale). A channel on ShakeIt / Viper / Custom is left alone.
+            WheelChannelSettings other = isLock ? s.Slip : s.Lock;
+            if (WheelChannelSettings.IsInternal(mode) && other != null
+                && WheelChannelSettings.IsInternal(other.SourceMode) && other.SourceMode != mode)
+                other.SwitchSourceMode(mode, !isLock);
         }
 
         private static bool SameJson(object a, object b) =>

@@ -13,8 +13,10 @@ using Xunit;
 namespace QAdvanceFeedback.Tests.Ui
 {
     /// <summary>A plugin stand-in for the ShakeIt panel view models: real settings and a real hub.</summary>
-    public sealed class FakePanelHost : IPanelHost, ILearningMaturityHost
+    public sealed class FakePanelHost : IPanelHost, ILearningMaturityHost, IRatioSupportHost
     {
+        /// <summary>1.3.1: the current game reported wheel speed / RPS (the Raw Telemetry status line).</summary>
+        public bool CurrentGameHasRatioData { get; set; }
         public FakePanelHost()
         {
             Settings = new QAdvanceFeedbackSettings();
@@ -195,7 +197,7 @@ namespace QAdvanceFeedback.Tests.Ui
         {
             var vm = new WheelChannelEffectViewModel(true, new FakeRouting(), _host, _ticker, new ImmediateDispatcher());
             vm.Activate();
-            Assert.Equal(new[] { SourceMode.Manual, SourceMode.ShakeIt }, vm.Sources.Select(s => s.Value).ToArray());
+            Assert.Equal(new[] { SourceMode.InternalRawTelemetry, SourceMode.Manual, SourceMode.ShakeIt }, vm.Sources.Select(s => s.Value).ToArray());
 
             _host.ViperAvailable = true;
             _host.Hub.NotifyApplied(new[] { SettingField.SourceAvailability }, SettingsOrigin.Runtime);
@@ -243,6 +245,7 @@ namespace QAdvanceFeedback.Tests.Ui
         [Fact]
         public void Warning_follows_availability_notification_and_ignores_the_other_channel()
         {
+            _host.Settings.Lock.SwitchSourceMode(SourceMode.Manual, true);   // the Sensitivity Window rule (1.3.1)
             var vm = new WheelChannelEffectViewModel(true, new FakeRouting(), _host, _ticker, new ImmediateDispatcher());
             vm.Activate();
             Assert.False(vm.ShowFallbackWarning);

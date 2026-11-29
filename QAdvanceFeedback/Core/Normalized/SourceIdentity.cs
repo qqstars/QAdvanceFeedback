@@ -36,6 +36,58 @@ namespace QAdvanceFeedback.Core.Normalized
     public static class SourceIdentity
     {
         private const string WheelSeparator = "~";
+
+        /// <summary>
+        /// 1.3.1: the marker a Raw Telemetry identity carries when its Start / End % window is not the shipped 5-100 -
+        /// learning under another window never mixes (like ShakeIt's "#alg=" algorithm fingerprint).
+        /// </summary>
+        public const string WindowMarker = "#win=";
+
+        /// <summary><paramref name="identity"/> with the window marker for a non-default window (unchanged at the default).</summary>
+        public static string WithWindow(string identity, double startPercent, double endPercent)
+        {
+            if (string.IsNullOrEmpty(identity)) return identity;
+            if (startPercent == DefaultWindowStartPercent && endPercent == DefaultWindowEndPercent) return identity;
+            return identity + WindowMarker + Format(startPercent) + "-" + Format(endPercent);
+        }
+
+        /// <summary><paramref name="identity"/> without its window and ratio markers - the source TYPE's base identity (the
+        /// same instance when it has neither).</summary>
+        public static string WithoutWindow(string identity)
+        {
+            if (string.IsNullOrEmpty(identity)) return identity;
+            int at = identity.IndexOf(WindowMarker, System.StringComparison.Ordinal);
+            int ratio = identity.IndexOf(RatioMarker, System.StringComparison.Ordinal);
+            if (ratio >= 0 && (at < 0 || ratio < at)) at = ratio;
+            return at < 0 ? identity : identity.Substring(0, at);
+        }
+
+        /// <summary>
+        /// 1.3.1 (owner, 2026-11-29): the marker a Raw Telemetry identity carries once the game is CONFIRMED to report
+        /// real wheel speed / RPS (the "isFallback = false" flag). An identity without it was learned on the fallback (the
+        /// sensitivity calculation, Raw's scale); with it, on the real slip ratio (the 15 / 10 reference). The two never
+        /// share a key, so learning and borrowing never mix the two scales - and every Raw Telemetry key written before
+        /// this flag existed reads as the fallback, which is what it was until the game was confirmed.
+        /// </summary>
+        public const string RatioMarker = "#ratio";
+
+        /// <summary><paramref name="identity"/> with the ratio marker when <paramref name="ratio"/> (unchanged otherwise, or
+        /// when it already has it).</summary>
+        public static string WithRatio(string identity, bool ratio)
+        {
+            if (!ratio || string.IsNullOrEmpty(identity) || HasRatioMarker(identity)) return identity;
+            return identity + RatioMarker;
+        }
+
+        /// <summary>Whether <paramref name="identity"/> carries the ratio marker (learned on a confirmed wheel-data game).</summary>
+        public static bool HasRatioMarker(string identity) =>
+            !string.IsNullOrEmpty(identity) && identity.IndexOf(RatioMarker, System.StringComparison.Ordinal) >= 0;
+
+        /// <summary>The shipped Raw Telemetry window: 5 % to 100 % slip (owner, 2026-11-28).</summary>
+        public const double DefaultWindowStartPercent = 5.0;
+        public const double DefaultWindowEndPercent = 100.0;
+
+        private static string Format(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
         private const string FieldSeparator = ":";
 
         /// <summary>Combines this channel's four per-wheel source configurations into one composite

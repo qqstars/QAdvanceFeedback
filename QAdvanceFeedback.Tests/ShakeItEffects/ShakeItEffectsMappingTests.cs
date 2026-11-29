@@ -141,11 +141,11 @@ namespace QAdvanceFeedback.Tests.ShakeItEffects
 
         [Fact]
         public void Options_hide_viper_and_custom_when_unavailable() =>
-            Assert.Equal(new[] { SourceMode.Manual, SourceMode.ShakeIt }, ShakeItSourceOptions.For(false, false, SourceMode.Manual));
+            Assert.Equal(new[] { SourceMode.InternalRawTelemetry, SourceMode.Manual, SourceMode.ShakeIt }, ShakeItSourceOptions.For(false, false, SourceMode.Manual));
 
         [Fact]
         public void Options_show_all_when_available() =>
-            Assert.Equal(new[] { SourceMode.Manual, SourceMode.ShakeIt, SourceMode.Viper, SourceMode.Custom },
+            Assert.Equal(new[] { SourceMode.InternalRawTelemetry, SourceMode.Manual, SourceMode.ShakeIt, SourceMode.Viper, SourceMode.Custom },
                 ShakeItSourceOptions.For(true, true, SourceMode.Manual));
 
         [Fact]

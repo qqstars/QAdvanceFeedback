@@ -205,6 +205,9 @@ namespace QAdvanceFeedback
             return web;
         }
 
+        // WebClient: the plugin targets .NET Framework 4.8 (SimHub), where it is the plain choice; it is only marked
+        // obsolete when the test project compiles this file for .NET 8.
+#pragma warning disable SYSLIB0014
         private sealed class TimeoutWebClient : WebClient
         {
             private readonly int _timeoutMs;
@@ -217,6 +220,7 @@ namespace QAdvanceFeedback
                 return request;
             }
         }
+#pragma warning restore SYSLIB0014
 
         /// <summary>Only GitHub's own hosts over https.</summary>
         public static bool IsTrustedUrl(string url)

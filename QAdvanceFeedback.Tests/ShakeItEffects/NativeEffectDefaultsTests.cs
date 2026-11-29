@@ -19,7 +19,7 @@ namespace QAdvanceFeedback.Tests.ShakeItEffects
         [InlineData(NativeEffect.GForceBackLow, 100)]
         [InlineData(NativeEffect.GForceBackTop, 100)]
         [InlineData(NativeEffect.ClutchBite, 100)]
-        [InlineData(NativeEffect.SlipAngle, 75)]
+        [InlineData(NativeEffect.SlipAngle, 60)]
         public void Default_gain(NativeEffect effect, double gain) => Assert.Equal(gain, NativeEffects.DefaultGainPercent(effect));
 
         [Fact]
@@ -141,14 +141,14 @@ namespace QAdvanceFeedback.Tests.ShakeItEffects
         }
 
         /// <summary>Slip Angle (docs\slip-angle-design.md 9.10): the frozen container type name, one placement,
-        /// and the owner's tone defaults - low 40 Hz, high on at 25 Hz, noise off.</summary>
+        /// and the owner's tone defaults - low 50 Hz, high on at 30 Hz, noise off.</summary>
         [Fact]
         public void Slip_angle_container_name_and_tone_defaults_are_pinned()
         {
             ToneDefault d = ToneDefaults.SlipAngle;
-            Assert.Equal(40, d.LowHz);
+            Assert.Equal(50, d.LowHz);
             Assert.True(d.UseHigh);
-            Assert.Equal(25, d.HighHz);
+            Assert.Equal(30, d.HighHz);
             Assert.False(d.UseNoise);
 
             string code = File.ReadAllText(PluginFile("Integration", "ShakeIt", "QAdvanceFeedbackSlipAngleContainer.cs"));

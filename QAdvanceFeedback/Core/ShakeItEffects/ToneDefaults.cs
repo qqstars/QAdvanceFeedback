@@ -40,8 +40,8 @@ namespace QAdvanceFeedback.Core.ShakeItEffects
         /// 4-cylinder idles at about 27 Hz and lugs lower as the clutch bites.</summary>
         public static readonly ToneDefault Clutch = new ToneDefault(40, true, 15, false, ShakeItDefaultNoisePercent);
 
-        /// <summary>Slip Angle (docs\slip-angle-design.md 9.10): 40 Hz when low, 25 Hz when high, no noise.</summary>
-        public static readonly ToneDefault SlipAngle = new ToneDefault(40, true, 25, false, ShakeItDefaultNoisePercent);
+        /// <summary>Slip Angle (docs\slip-angle-design.md 9.10; owner, 2026-11-29): 50 Hz when low, 30 Hz when high, no noise.</summary>
+        public static readonly ToneDefault SlipAngle = new ToneDefault(50, true, 30, false, ShakeItDefaultNoisePercent);
 
         private static readonly ToneDefault BottomFront = new ToneDefault(100, true, 60, false, 10);
         private static readonly ToneDefault BottomRear = new ToneDefault(100, true, 70, false, 10);

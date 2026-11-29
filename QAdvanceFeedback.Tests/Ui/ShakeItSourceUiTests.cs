@@ -133,8 +133,8 @@ namespace QAdvanceFeedback.Tests.Ui
             host.Settings.Slip.SourceMode = SourceMode.ShakeIt;
             WheelChannelEffectViewModel vm = Panel(host, isLock: false);
 
-            Assert.Equal(new[] { SourceMode.Manual, SourceMode.ShakeIt }, vm.Sources.Select(c => c.Value).ToArray());
-            Assert.Equal("ShakeIt Built-in (not set up)", vm.Sources[1].Label);
+            Assert.Equal(new[] { SourceMode.InternalRawTelemetry, SourceMode.Manual, SourceMode.ShakeIt }, vm.Sources.Select(c => c.Value).ToArray());
+            Assert.Equal("ShakeIt Built-in (not set up)", vm.Sources[2].Label);
             Assert.Equal(SourceMode.ShakeIt, vm.Source);
             Assert.Equal(SourceMode.ShakeIt, host.Settings.Slip.SourceMode);
         }
@@ -143,9 +143,9 @@ namespace QAdvanceFeedback.Tests.Ui
         public void A_host_without_a_published_state_lists_ShakeIt_as_before()
         {
             Assert.Equal(ShakeItSourceState.SetUpIdle, ShakeItSourceUi.StateOf(new FakePanelHost(), true));
-            Assert.Equal(new[] { SourceMode.Manual, SourceMode.ShakeIt }, ShakeItSourceOptions.For(false, false, SourceMode.Manual).ToArray());
-            Assert.Equal(new[] { SourceMode.Manual }, ShakeItSourceOptions.For(false, false, SourceMode.Manual, shakeItSetUp: false).ToArray());
-            Assert.Equal(new[] { SourceMode.Manual, SourceMode.ShakeIt }, ShakeItSourceOptions.For(false, false, SourceMode.ShakeIt, shakeItSetUp: false).ToArray());
+            Assert.Equal(new[] { SourceMode.InternalRawTelemetry, SourceMode.Manual, SourceMode.ShakeIt }, ShakeItSourceOptions.For(false, false, SourceMode.Manual).ToArray());
+            Assert.Equal(new[] { SourceMode.InternalRawTelemetry, SourceMode.Manual }, ShakeItSourceOptions.For(false, false, SourceMode.Manual, shakeItSetUp: false).ToArray());
+            Assert.Equal(new[] { SourceMode.InternalRawTelemetry, SourceMode.Manual, SourceMode.ShakeIt }, ShakeItSourceOptions.For(false, false, SourceMode.ShakeIt, shakeItSetUp: false).ToArray());
         }
 
         // ---------------- notes ----------------

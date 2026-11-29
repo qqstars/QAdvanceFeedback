@@ -160,12 +160,48 @@ Slip Angle 的第 5 层是 `SlipAngleProjectedEngine`（同一个 `OutputProject
 - **tap 快照标记**：tap 会给每帧的数值标上计算时所用的快照（`ShakeItTapValues.Algorithm`；快照同时包含算法设置与阈值过滤器）。`ShakeItSourceResolution.TapComputedUnder`（按引用比较）是「tap 新鲜」的一部分，因此来自旧快照的 tap 视为不新鲜，该通道会以 Raw 键读取 Raw，直到 ShakeIt 按新设置产生数值为止（修改踏板阈值后也会如此，约持续一帧）。旧设置下的数值因此永远不会进入新的带指纹键。
 
 **内部数据源学习规则**（`NormalizedWheelLockSlipEngine`，`docs/internal-source-learning-design.md`）：
-- 每个数据源只在自己的键下学习。**Plugin Internal（`PluginInternalSourceIdentity.For(isLock)`，等于 `RawSourceFallback.RawIdentity`）每帧都学习**，无论是否被选中：当其他数据源处于激活状态时，一个「内部镜像」会用第 3 层 Raw、以内部键自己的穿越门与极限基准历史，重复每一个学习步骤。当内部键就是激活键时只喂一次。
+- 每个数据源只在自己的键下学习。**Plugin Internal 每帧都学习**，无论是否被选中。它的键是 `RawSourceFallback.InternalIdentity(lock, slip, isLock)`（1.3.1）：「Internal (Sensitivity Window)」用 Raw 键，「Internal (Lock / Slip Raw Telemetry)」用 Raw Telemetry 键（含窗口）；类型取两个通道共用的那个（`RawSourceFallback.SharedInternalType`）。`PluginInternalSourceIdentity.For(isLock)`（Raw 键）只是引擎第一帧之前的默认值。当其他数据源处于激活状态时，一个「内部镜像」会用第 3 层（Raw，或 Raw Telemetry 层）、以内部键自己的穿越门与极限基准历史，重复每一个学习步骤。当内部键就是激活键时只喂一次。
 - 「所配置数据源变安静」的相对回退与内部键比较。原先始终被喂的隐藏键 `__layer3_raw_fallback__` 已退役；`InternalSourceKeyMigration` 在加载时一次性把它并入内部键（内部为空 → 采用；两者都有 → 保留内部；隐藏条目删除）。
 - 不按数据源分键的共享状态（物理 g 参考、路面支持、Slip Angle 路面分类器）跟随车辆运动与内部数据源，每帧只观测一次。
 - 通道的激活身份一旦变化，共享穿越门、共享极限基准与回退偏差都会被清除，上一个数据源的 Lock 锚点过程会在它自己的游戏/车辆下结束（若上一个数据源就是内部键则不结束）。
+- **借用从不跨游戏（2026-11-29，所有者要求）**——Lock、Slip、Slip Angle 和离合器都一样。`ColdStartTierResolver` 跳过其他游戏的所有键（不再解析 Tier 2；旧文件中的 Tier 2 锁存在加载时丢弃），`KeyedGripLearner` 不再用不属于任何游戏的旧版导入值为新键做种子，「借用其他游戏的学习值」这一指示来源也已移除。同游戏异车（Tier 3）/ 异路面（Tier 4）以及 Slip <- Lock（同游戏同车）保持不变。Slip Angle 原本就只在同一游戏内借用（`SlipAngleBorrowRules`）；离合器结合点学习器从不借用。
 - Slip 从 Lock 跨通道借用冷启动依据时，只配对同一种数据源类型（`CrossChannelSourcePairing`）：内部 ↔ 内部始终配对，ShakeIt ↔ ShakeIt、Viper ↔ Viper 按类型配对，自定义 / 混合不借用。配对输入是一个不可变、以 Volatile 发布的快照。
 - 四行都是我们 Raw 属性（Plain）的自定义通道（`RawSourceFallback.MatchesRaw`）即视为 Plugin Internal。四行恰为旧 ShakeIt 导出属性名的自定义通道会生成 ShakeIt 身份字符串，因而与 ShakeIt 共用同一个键。复现任一出厂预设的自定义通道都不会应用自定义冷启动参考值：当 `RawSourceFallback.MatchesShippedPreset` 与 Raw 身份、规范 ShakeIt 身份（去掉指纹后比较）或出厂 Viper NCalc 预设匹配时，`ApplyCustomColdStart` 会跳过它——因此自定义冷启动 SMax 永远不会进入 Raw、ShakeIt 或 Viper 的键。
+
+### Wheel Lock/Slip「Internal (Raw Telemetry)」数据源类型（1.3.1）
+
+报告：`docs/raw-telemetry-source.md`。「Plugin Internal」现在分为两种类型（`Settings\SourceMode.cs`）：
+
+- **Internal (Sensitivity Window)**——`SourceMode.Manual`，即原来的「Internal」：Raw 行（`WheelLock.Raw.*` / `WheelSlip.Raw.*`），ShakeIt 的精确移植，Lock 灵敏度移动 ShakeIt 的窗口。
+- **Internal (Lock Raw Telemetry) / Internal (Slip Raw Telemetry)**——`SourceMode.InternalRawTelemetry`，新的默认值。行为 `WheelLock.RawTelemetry.*` / `WheelSlip.RawTelemetry.*`（18 个产品属性名，排在所有已有属性名之后发布）。
+
+**比率层**（`RawCalculatorEngine.ComputeRatioTier`，每帧在 Raw 结果之后计算；`result.Ratio`、`result.HasRatioData`）：
+- 每个车轮的比率 r = 轮速 / 地速（游戏提供轮速时），否则 = |RPS| / 车速 / 学到的 RPS 巡航平均值（游戏提供 RPS 时；与 Raw 的 RPS 分支使用同一个 `GetRpsToSpeedCalibration` 平均值）。低于 5 km/h 或巡航平均值尚未学到时没有比率——该车轮读 0（不回退）。
+- Lock % = (1 - r) x 100，仅在刹车时（刹车 >= 2 %，游戏没有刹车数据时为减速时）；打滑 % = (r - 1) x 100，仅在踩油门时（油门 >= 2 %，游戏没有油门数据时始终计算）。
+- 输出 = `MathHelpers.Offset(start, end, %)` x `Offset(0, 20, 车速 km/h)` x 100：Start / End % 窗口（`WheelChannelSettings.RatioStartPercent` / `RatioEndPercent`，默认 5 / 100，范围 0..199 / 1..200；无效的一对按 5 / 100 处理），以及前 20 km/h 的渐入。
+- **回退：**没有轮速 / RPS 数据的车轮读同一帧的 Raw 值（此时 Lock 灵敏度生效——页面上标为「回退灵敏度」）。
+- **先确认（2026-11-29，所有者要求）：**在游戏被**确认**提供真实车轮数据之前，**每个**车轮都读回退值；比率只作为依据（`RatioSupportEvidence`）。确认条件：车速 20 km/h 以上、至少两个车轮的比率在 0.7 - 1.3 之间，累计 3 秒（每帧最多计 0.25 秒）。仅有能力标志永远不会确认：全零（曾有 FH6 记录显示车轮数组整节为零）、单位错误或无效数值都不可信，RPS 全为零的游戏也学不到巡航比率。确认是单向的：游戏一旦确认就保持确认（`RawCalculatorEngine.RatioConfirmed`，来自保存的字典）——维修区、菜单或回放都不会让它退回。`result.HasRatioData` = 已确认。
+- 通道的踏板阈值（触发阈值）像其他数据源一样控制 Normalized / Projected 输出；RawTelemetry 属性本身只受上面 2 % 踏板检查的控制。
+
+**标识 / 学习。**这些行有自己的标识；非默认窗口会追加 `SourceIdentity.WindowMarker`（`#win=s-e`）——`KeyDataPanelModel.Identity(ch, isLock)` / `RawSourceFallback.RawTelemetryIdentity`。分类（`KnownSourceColdStartReference.Classify`、`KeyDataPointSettings.ClassifyExact`）会去掉这些标记：`KnownFeedbackSource.QAdvanceFeedbackRawTelemetry`。跨通道借用只在相同的 Internal 类型之间配对（内部镜像在共用类型的键下学习）。
+
+**isFallback 标志（2026-11-29，所有者要求）。**在**已确认**游戏上学习的 Raw Telemetry 键带有 `SourceIdentity.RatioMarker`（`#ratio`，位于窗口标记之后；`WithRatio` / `HasRatioMarker`）；不带标记的键是在回退时学习的。凡是组成标识的地方都会根据 `KnownSourceColdStartReference.CurrentGameIsRatio()` 加上该标记——`KeyDataPanelModel.Identity`（Raw Telemetry，或四行正好是 Raw Telemetry 行的 Custom 通道）和 `RawSourceFallback.InternalIdentity`。因此：
+- 两者从不共用一个键，所有借用规则（相同数据源标识）都只会配对相同的标志；
+- 冷启动参考值跟随**键自身**的标志（`TryGetSMax`）：带标记 -> Lock 15 / Slip 10，不带标记 -> Raw 的 66 / 64——与当前游戏无关；
+- 旧的 Raw Telemetry 键（在该标志出现之前写入）按回退处理，这正是它们当时的情况；
+- 确认时，插件（`NoteRatioSupport` -> `ForgetFallbackRawTelemetry`）从抓地、比例（依据、冷参考、锁存）和 Lock 锚点学习器中删除该游戏**所有不带标记**的 Raw Telemetry 键（任意车辆、赛道、路面、窗口；`RawSourceFallback.IsFallbackRawTelemetry`；`NormalizedWheelLockSlipEngine.ForgetSources`、`RemoveKeys`），并立即保存学习器，使 parameters 文件也删除它们。先登记正在使用的窗口（`SourceKeys.ToKey`），即使本会话尚未驾驶，也能识别它们的哈希键。此后该游戏只学习带标记的键。（选择标记而不是单独保存的字段，是因为保存的数据源部分已哈希：无法检查旧键的标志，但能识别它不带标记。）
+
+**按游戏的参考值 / 默认值。**插件记录**已确认**提供车轮数据的游戏（`RuntimeDocument.RatioConfirmedByGame`，保存在 parameters 文件中；写时复制的字典，每个游戏只写入一次，从不清除）。它取代了 1.3.1 首个版本的 `RatioSupportByGame`（该字段信任能力标志，不再读取），因此每个游戏都会按依据重新确认一次。`KnownSourceColdStartReference.CurrentGameHasRatioData`（正在运行的游戏，否则为菜单中最后一个游戏）决定标记和手动默认值：已确认 -> `LockRatio` / `SlipRatio` 默认值（SMax 15 / 10，S90 / S75 由此推导）；否则用 `LockRaw` / `SlipRaw` 默认值。
+
+**同步。**只要两个通道都是 Internal 类型，`SettingsHub.SwitchSource` 就让 Lock 与 Slip 保持同一种 Internal 类型（处于 ShakeIt / Viper / Custom 的通道永远不受影响）；对方跟随时 `Set` 会同时广播对方的数据源模式字段；页面触发 `SourcesViewModel.PartnerSourceSynced`，让另一个标签页刷新。
+
+**迁移**（`QAdvanceFeedbackSettings.MigrateToCurrent`，配置 `Version` 2，在 `Init` 中运行一次）：处于 Internal 且行仍为出厂 Raw 行的通道改为 Raw Telemetry（在新键下重新学习）；仍等于 1.3.1 之前出厂值的 Curve 预设，其最大点改为 95。修改过的行、其他类型以及修改过的曲线保持不变。
+
+**曲线。**`ProjectorSettings.CurveEndInput` = 95：Lock 和 Slip 的 Curve 预设在输入 95 时达到输出 100（原为 100 / 100）。
+
+**界面。**触发阈值区（`TriggerThresholdViewModel`）：Start / End % 编辑框（`ShowRatioWindow`，仅 Raw Telemetry；Start 必须小于 End，被拒绝的编辑显示 `RatioError`）；修改窗口会触发 `WindowChanged`，关键数据和曲线随之重新取键。下拉框把新类型列在最前（`Tag="InternalRawTelemetry"`）；ShakeIt 面板同样把它列在最前（`ShakeItSourceOptions`）。
+
+**状态行**（`FallbackWarningViewModel.Evaluate`，标签页数据源区与 WheelLock / WheelSlip ShakeIt 面板共用同一条规则）：选择 Raw Telemetry 时始终显示——当前游戏被确认提供车轮速度 / 转速之前为橙色「正在使用后备计算」，确认之后为白色「读取滑移率」（若游戏是车速/转速估算，橙色时还会附上原来的估算警告）。Sensitivity Window 保留原来的橙色估算警告；ShakeIt / Viper / Custom 不显示。颜色由绑定 `IsWarning` / `FallbackWarningIsWarning` 的 `DataTrigger` 决定；数据来自可选的宿主能力 `IRatioSupportHost`（`QAdvanceFeedback.CurrentGameReportsWheelData`，与默认值使用同一个按游戏的字典）；两处显示时每秒刷新一次。
 
 ### Wheel Lock/Slip Projector：工作原理与设计原因
 
@@ -459,7 +495,7 @@ Slip Angle 的第 5 层是 `SlipAngleProjectedEngine`（同一个 `OutputProject
 
 **借用档位、冷参考锁存、持久化的已发布窗口（`KeyedSlipAngleLearner`）。**
 
-- 借用档位通过 `ColdStartTierResolver` 解析：Tier 4 同车异路面 / 3 同游戏异车 / 2 异游戏 / 1 出厂值。
+- 借用档位通过 `ColdStartTierResolver` 解析：Tier 4 同车异路面 / 3 同游戏异车 / 1 出厂值（2026-11-29 起只在同一游戏内借用，不再解析 Tier 2「异游戏」）。
 - 借来的窗口同时作为先验和冷参考。本键确认的那一帧，冷参考锁存为刚才发布的窗口，本会话内不再更换。
 - 确认后按 `ColdWarmBlend` 混合，权重平滑增长：10 次会话穿越且质量 ≥ 0.5 时达到 1。
 - `QAdvanceFeedback.Parameters.json` 新增 `SlipAngleLearners`（`RuntimeDocument` 版本 12），保存每个键最后发布的窗口。没有新驾驶数据时，重启后发布的值完全不变。
@@ -489,7 +525,7 @@ Slip Angle 的第 5 层是 `SlipAngleProjectedEngine`（同一个 `OutputProject
 **发布属性、ShakeIt 效果、测试。**
 
 - `SlipAngle.Raw.All`（度，不可用时为 null）、`SlipAngle.Normalized.All`、`SlipAngle.Projected.All`，外加追加在末尾的 33 个 `Diag.SlipAngle.*` 诊断属性。
-- `QAdvanceFeedbackSlipAngleContainer`：类型名冻结；显示名「Slip Angle」（R37）；单一输出；默认增益 75%（R38）；40/25 Hz；超过 500 ms 的帧输出 0。
+- `QAdvanceFeedbackSlipAngleContainer`：类型名冻结；显示名「Slip Angle」（R37）；单一输出；默认增益 60%（2026-11-29；原为 75%，R38）；50/30 Hz；超过 500 ms 的帧输出 0。
 - Test Effect：一个 0 → 3×Max 的滑条（宽 264 px，以适应 ShakeIt 面板），中点有「100%」刻度。它运行真实的归一化、投影与漂移衰减，漂移时圆点从 Max 缓降（R39）。测试期间 Raw/Normalized 读数为 0 或 null。
 
 **G-Force 集成。**
@@ -505,7 +541,7 @@ Slip Angle 的第 5 层是 `SlipAngleProjectedEngine`（同一个 `OutputProject
 |---|---|---|---|---|
 | `CrossingGate` + `CrossingGateParameters` | `SlipCrossingGate` / `LockCrossingGate`（现为保存出厂参数的薄包装） | `.Slip` / `.Lock` | `.SlipAngle` | `CrossingGateEquivalenceTests`：每个包装 200 种子 × 3000 帧 + 阈值边界流，对照 `Frozen\FrozenSlipCrossingGate` / `FrozenLockCrossingGate` |
 | `CorroboratedLevelEstimator` + `CorroborationParameters` | `GripLearner` 的自适应峰值逻辑 | `GripLearnerDefaults` | Max（度） | `CorroboratedLevelEstimatorEquivalenceTests`：200 种子 × 5000 值，对照 `FrozenGripLearnerCorroboration` |
-| `ColdStartTierResolver` | `KeyedScaleLearner` 的借用档位扫描 | `KeyedScaleLearner.ResolveTier` | `KeyedSlipAngleLearner` | `ColdStartTierResolverEquivalenceTests`：300 种子 × 600 次操作，对照 `FrozenColdStartTierResolution` |
+| `ColdStartTierResolver` | `KeyedScaleLearner` 的借用档位扫描 | `KeyedScaleLearner.ResolveTier` | `KeyedSlipAngleLearner` | `ColdStartTierResolverEquivalenceTests`：300 种子 × 600 次操作，对照只含所查询游戏键的 `FrozenColdStartTierResolution`（2026-11-29 起只在同一游戏内借用；对照代码本身未改动） |
 | `ImpactGuard` + `ImpactGuardParameters` | 新增 | 未接入（有 `Disabled`） | `.SlipAngle` | `ImpactGuardTests`（没有旧代码可冻结） |
 
 `QAdvanceFeedback.Tests\Frozen\` 中的冻结副本是刻意保留的测试基准（R1）。所有原有的 Lock/Slip 测试未经修改全部通过。

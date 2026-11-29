@@ -658,6 +658,10 @@ namespace QAdvanceFeedback
             // games it detects (degrees / a grip ratio / "over 100%"), which are saved the same way.
             if (_settings.SlipAngle?.EnsureSourceUnits() == true) SaveConfigNow();
 
+            // 1.3.1 (owner, 2026-11-28): a config from before - "Plugin Internal" moves to "Internal (Raw Telemetry)", the
+            // shipped Lock / Slip curve gets its Max point at 95 / 100. Once (the config's Version), then saved.
+            if (_settings.MigrateToCurrent()) SaveConfigNow();
+
             // VERSION 21 (owner, 2026-11-25): the key data slots and per-source flags store a source by its hashed key,
             // like the parameters file - a config from before is converted once and saved.
             bool rekeyedLock = _settings.Lock?.KeyDataPoints?.RekeySources() ?? false;
@@ -791,6 +795,12 @@ namespace QAdvanceFeedback
             // PER-GAME TELEMETRY SUPPORT DETECTION (item 2, RuntimeDocument Version 3) - a title already
             // proven (in a PREVIOUS session) to support loose-surface reporting is trusted from frame one
             // of this one too, before this session has observed anything itself.
+            // 1.3.1: which games are confirmed to report wheel speed / RPS (the Raw Telemetry key flag, reference and
+            // defaults follow it, at the menu too).
+            _runtimeStore.LoadRatioSupport(out var ratioSupportData);
+            _ratioSupport = new Dictionary<string, bool>(ratioSupportData ?? new Dictionary<string, bool>(), StringComparer.Ordinal);
+            KnownSourceColdStartReference.CurrentGameHasRatioData = CurrentGameHasRatioData;
+
             _runtimeStore.LoadSurfaceSupport(out var surfaceSupportData);
             _normalizedEngine.SurfaceSupport.ImportAll(surfaceSupportData);
 
@@ -956,7 +966,12 @@ namespace QAdvanceFeedback
                     LockBrakeThresholdPercent = _settings.Lock.BrakeThresholdPercent,
                     SlipBrakeThresholdPercent = _settings.Slip.BrakeThresholdPercent,
                     SlipThrottleThresholdPercent = _settings.Slip.ThrottleThresholdPercent,
-                    LockSensibility = _settings.Lock.LockSensibility
+                    LockSensibility = _settings.Lock.LockSensibility,
+                    // 1.3.1: the Raw Telemetry windows (owner, 2026-11-28).
+                    LockRatioStartPercent = _settings.Lock.RatioStartPercent,
+                    LockRatioEndPercent = _settings.Lock.RatioEndPercent,
+                    SlipRatioStartPercent = _settings.Slip.RatioStartPercent,
+                    SlipRatioEndPercent = _settings.Slip.RatioEndPercent,
                 };
                 // (The ShakeIt algorithm snapshot for this frame was configured above, before the gate.)
                 // Aggregation weights (docs\aggregation-report.md) - read fresh from settings every
@@ -983,7 +998,10 @@ namespace QAdvanceFeedback
                         ShakeItPrecalibrationConverter.ResolveBoundsForGame(_shakeIt.Bounds, gameId));
                 }
 
+                // 1.3.1: a game confirmed in an earlier session reads the ratio from frame one; any other gathers evidence.
+                _legacyEngine.RatioConfirmed = IsRatioConfirmed(gameId);
                 LegacyWheelLockSlipResult legacy = _legacyEngine.Compute(sample, thresholds, lockAggregation, slipAggregation, rawTelemetry);
+                NoteRatioSupport(gameId, legacy.HasRatioData);
                 _publisher.UpdateRaw(legacy);
                 Nativeness.Update(BranchNativeness.ForLock(legacy.SelectedLockBranch), BranchNativeness.ForSlip(legacy.SelectedSlipBranch),
                     sample.Dt.HasValue ? sample.Dt.Value.TotalSeconds : 0.0);
@@ -1036,15 +1054,20 @@ namespace QAdvanceFeedback
                 // THE IDENTITY MOVES WITH THE VALUES. A channel that falls back reads Raw, so it must
                 // LEARN as Raw too - otherwise its evidence would pile up under the Viper/ShakeIt key while
                 // the numbers came from somewhere else. ShakeItSourceResolution returns both together.
-                _lockWheelRead.Set(this, pluginManager, _settings.Lock, true, legacy.LockWheels);
-                _slipWheelRead.Set(this, pluginManager, _settings.Slip, false, legacy.SlipWheels);
+                // 1.3.1: a wheel whose configured property cannot be read falls back to the SAME tier the channel's type
+                // reads - the Raw Telemetry tier for "Internal (Raw Telemetry)", Raw otherwise - never another scale.
+                LegacyWheelLockSlipResult ratioTier = legacy.Ratio ?? legacy;
+                _lockWheelRead.Set(this, pluginManager, _settings.Lock, true,
+                    _settings.Lock.SourceMode == SourceMode.InternalRawTelemetry ? ratioTier.LockWheels : legacy.LockWheels);
+                _slipWheelRead.Set(this, pluginManager, _settings.Slip, false,
+                    _settings.Slip.SourceMode == SourceMode.InternalRawTelemetry ? ratioTier.SlipWheels : legacy.SlipWheels);
                 Core.ShakeItEffects.ChannelSourceResolution lockResolved = Core.ShakeItEffects.ShakeItSourceResolution.Resolve(
                     lockRoute, true, frameTapValues, _lockWheelRead, ReadRawWheel, ReadConfiguredWheel,
-                    lockRoute == Core.ShakeItEffects.ChannelSourceRoute.Configured ? ConfiguredSourceIdentity(_settings.Lock) : null,
+                    lockRoute == Core.ShakeItEffects.ChannelSourceRoute.Configured ? ConfiguredSourceIdentity(_settings.Lock, true) : null,
                     RawSourceFallback.RawIdentity(true), _shakeItAlgorithm.LockFingerprint);
                 Core.ShakeItEffects.ChannelSourceResolution slipResolved = Core.ShakeItEffects.ShakeItSourceResolution.Resolve(
                     slipRoute, false, frameTapValues, _slipWheelRead, ReadRawWheel, ReadConfiguredWheel,
-                    slipRoute == Core.ShakeItEffects.ChannelSourceRoute.Configured ? ConfiguredSourceIdentity(_settings.Slip) : null,
+                    slipRoute == Core.ShakeItEffects.ChannelSourceRoute.Configured ? ConfiguredSourceIdentity(_settings.Slip, false) : null,
                     RawSourceFallback.RawIdentity(false), _shakeItAlgorithm.SlipFingerprint);
 
                 Corners lockSources = lockResolved.Values;
@@ -1107,13 +1130,18 @@ namespace QAdvanceFeedback
                 // INTERNAL SOURCE ALWAYS LEARNS - what each channel's manual key data would be with Plugin
                 // Internal selected, so its always-on learning pass takes the branch it takes when selected.
                 // Learning only; the published output never reads these.
-                _normalizedEngine.LockInternalSourceIdentity = RawSourceFallback.RawIdentity(true);
-                _normalizedEngine.SlipInternalSourceIdentity = RawSourceFallback.RawIdentity(false);
+                // 1.3.1 (owner, 2026-11-28): the internal learning follows the Internal TYPE both channels share (kept in
+                // step whenever both are Internal), so the Slip channel borrows from the Lock channel across one scale.
+                bool internalIsRatio = RawSourceFallback.SharedInternalType(_settings.Lock, _settings.Slip) == SourceMode.InternalRawTelemetry;
+                string lockInternalIdentity = RawSourceFallback.InternalIdentity(_settings.Lock, _settings.Slip, true);
+                string slipInternalIdentity = RawSourceFallback.InternalIdentity(_settings.Lock, _settings.Slip, false);
+                _normalizedEngine.LockInternalSourceIdentity = lockInternalIdentity;
+                _normalizedEngine.SlipInternalSourceIdentity = slipInternalIdentity;
                 _normalizedEngine.LockInternalManualAnchors = ResolveManualAnchors(
-                    _settings.Lock.KeyDataPoints, gameId, RawSourceFallback.RawIdentity(true), isLockChannel: true,
+                    _settings.Lock.KeyDataPoints, gameId, lockInternalIdentity, isLockChannel: true,
                     _settings.Lock.NormalizePattern, _settings.KeyDataPointDefaults);
                 _normalizedEngine.SlipInternalManualAnchors = ResolveManualAnchors(
-                    _settings.Slip.KeyDataPoints, gameId, RawSourceFallback.RawIdentity(false), isLockChannel: false,
+                    _settings.Slip.KeyDataPoints, gameId, slipInternalIdentity, isLockChannel: false,
                     _settings.Slip.NormalizePattern, _settings.KeyDataPointDefaults);
 
                 // THE ONE-TIME SEED RUNS HERE, in the frame loop - NOT in the settings page. It must not
@@ -1124,7 +1152,9 @@ namespace QAdvanceFeedback
 
                 NormalizedWheelLockSlipResult normalized = _normalizedEngine.Compute(
                     sample, lockSources, slipSources, gameId, carId, thresholds, lockAggregation, slipAggregation,
-                    lockSourceIdentity, slipSourceIdentity, legacy.LockWheels, legacy.SlipWheels);
+                    lockSourceIdentity, slipSourceIdentity,
+                    internalIsRatio ? ratioTier.LockWheels : legacy.LockWheels,
+                    internalIsRatio ? ratioTier.SlipWheels : legacy.SlipWheels);
                 _publisher.UpdateNormalized(normalized);
                 _publisher.UpdateSourceScaleCalibration(
                     _normalizedEngine.LockScaleCeiling, _normalizedEngine.LockScaleCeilingIsPrimaryTier,
@@ -1346,12 +1376,10 @@ namespace QAdvanceFeedback
         /// <summary>The identity of the channel's four configured Source/ScriptType fields - used only on
         /// the Configured route (Raw, Viper, Custom); the ShakeIt route uses the canonical
         /// <see cref="Core.ShakeItEffects.ShakeItSourceResolution.ShakeItIdentity"/>.</summary>
-        private static string ConfiguredSourceIdentity(WheelChannelSettings channel)
-            => SourceIdentity.Compute(
-                channel.SourceFrontLeft, channel.ScriptTypeFrontLeft.ToString(),
-                channel.SourceFrontRight, channel.ScriptTypeFrontRight.ToString(),
-                channel.SourceRearLeft, channel.ScriptTypeRearLeft.ToString(),
-                channel.SourceRearRight, channel.ScriptTypeRearRight.ToString());
+        /// <remarks>1.3.1: the same identity the settings page and the panels key by (<see cref="KeyDataPanelModel.Identity(WheelChannelSettings, bool)"/>) -
+        /// a Raw Telemetry channel's window is part of it.</remarks>
+        private static string ConfiguredSourceIdentity(WheelChannelSettings channel, bool isLockChannel)
+            => KeyDataPanelModel.Identity(channel, isLockChannel);
 
         /// <summary>
         /// One wheel of the channel's configured source (Raw, Viper, Custom - never ShakeIt mode, which
@@ -1443,6 +1471,63 @@ namespace QAdvanceFeedback
             _runtimeStore.SaveLockAnchors(_normalizedEngine.LockAnchors.ExportAll());
             _settings.GForce.ExportLearnedMaxima(out var accelSnapshot, out var decelSnapshot, out var latSnapshot);
             _runtimeStore.SaveGForceLearners(accelSnapshot, decelSnapshot, latSnapshot);
+        }
+
+        // ---------------------------------------------------------------- 1.3.1 ratio data per game
+
+        /// <summary>The games confirmed to report wheel speed / RPS (see <see cref="Core.Runtime.RuntimeDocument.RatioConfirmedByGame"/>).
+        /// Copy-on-write: read from any thread, replaced (data thread) only when a game is confirmed.</summary>
+        private volatile Dictionary<string, bool> _ratioSupport = new Dictionary<string, bool>(StringComparer.Ordinal);
+
+        private bool IsRatioConfirmed(string gameId) =>
+            !string.IsNullOrEmpty(gameId) && _ratioSupport.TryGetValue(gameId, out bool confirmed) && confirmed;
+
+        /// <summary>
+        /// THE ONE-WAY SWITCH (owner, 2026-11-29). The first frame the engine confirms <paramref name="gameId"/>
+        /// (<see cref="Core.RawCalculator.RatioSupportEvidence"/>), the game is recorded and saved as confirmed - for good: a
+        /// frame without data never takes it back - and its FALLBACK Raw Telemetry learning is deleted, in memory and in
+        /// the parameters file (<see cref="ForgetFallbackRawTelemetry"/>). From this frame on its Raw Telemetry keys carry
+        /// the ratio marker, take the 15 / 10 reference and borrow only from other confirmed (marked) keys. A dictionary
+        /// lookup per frame otherwise.
+        /// </summary>
+        private void NoteRatioSupport(string gameId, bool confirmedThisFrame)
+        {
+            if (!confirmedThisFrame || string.IsNullOrEmpty(gameId) || IsRatioConfirmed(gameId)) return;
+            var next = new Dictionary<string, bool>(_ratioSupport, StringComparer.Ordinal) { [gameId] = true };
+            _ratioSupport = next;
+            _runtimeStore?.SaveRatioSupport(next);
+            ForgetFallbackRawTelemetry(gameId);
+            RaiseSettingsPageStateChanged();   // the key data defaults shown follow
+        }
+
+        /// <summary>
+        /// Deletes every Raw Telemetry key of <paramref name="gameId"/> learned on the fallback (no ratio marker; any car,
+        /// track, surface and window) from the Lock / Slip learners, then hands the learners to the store at once, so the
+        /// parameters file loses them too. The windows in use are named first, so their stored (hashed) keys are recognised
+        /// even when this session has not driven them yet. Data thread.
+        /// </summary>
+        private void ForgetFallbackRawTelemetry(string gameId)
+        {
+            foreach (bool isLock in new[] { true, false })
+            {
+                WheelChannelSettings channel = isLock ? _settings?.Lock : _settings?.Slip;
+                Core.KeyRules.SourceKeys.ToKey(gameId, RawSourceFallback.RawTelemetryBaseIdentity(isLock));
+                if (channel != null)
+                    Core.KeyRules.SourceKeys.ToKey(gameId, RawSourceFallback.RawTelemetryIdentity(isLock, channel.RatioStartPercent, channel.RatioEndPercent));
+            }
+            int forgotten = _normalizedEngine.ForgetSources(gameId, RawSourceFallback.IsFallbackRawTelemetry);
+            if (forgotten > 0) SaveLearningSnapshotNow();
+        }
+
+        /// <summary>Whether the game the key data is shown for (the running one, or the last one at the menu) reports
+        /// wheel speed / RPS - the per-game switch between the Viper-like and Raw defaults of "Internal (Raw Telemetry)".</summary>
+        /// <summary>The UI's view of <see cref="CurrentGameHasRatioData()"/> (the Raw Telemetry status line).</summary>
+        public bool CurrentGameReportsWheelData => CurrentGameHasRatioData();
+
+        private bool CurrentGameHasRatioData()
+        {
+            string game = !string.IsNullOrEmpty(_currentGameId) ? _currentGameId : _lastGameIdForKeyData;
+            return !string.IsNullOrEmpty(game) && _ratioSupport.TryGetValue(game, out bool has) && has;
         }
 
         private string _saveKeyGame;

@@ -40,6 +40,12 @@ namespace QAdvanceFeedback
         private readonly bool[] _lockRawHasValue = { true, true, true, true, true, true, true, true, true };
         private readonly bool[] _slipRawHasValue = { true, true, true, true, true, true, true, true, true };
 
+        // 1.3.1 Raw Telemetry tier (PublishedPropertyNames.RatioLockPrefix / RatioSlipPrefix) - same layout as Raw.
+        private readonly double[] _lockRatio = new double[TargetCount];
+        private readonly double[] _slipRatio = new double[TargetCount];
+        private readonly bool[] _lockRatioHasValue = { true, true, true, true, true, true, true, true, true };
+        private readonly bool[] _slipRatioHasValue = { true, true, true, true, true, true, true, true, true };
+
         private readonly double[] _lockNormalized = new double[TargetCount];
         private readonly double[] _slipNormalized = new double[TargetCount];
         private readonly double[] _lockProjected = new double[TargetCount];
@@ -221,6 +227,12 @@ namespace QAdvanceFeedback
             Array.Copy(result.SlipHasValue ?? _slipRawHasValue, _slipRawHasValue, TargetCount);
             _selectedLockBranch = result.SelectedLockBranch ?? WheelSlipBranchNames.NoBranchMatched;
             _selectedSlipBranch = result.SelectedSlipBranch ?? WheelSlipBranchNames.NoBranchMatched;
+
+            // The Raw Telemetry tier; with none computed it mirrors Raw (the fallback).
+            LegacyWheelLockSlipResult ratio = result.Ratio ?? result;
+            Fill(_lockRatio, _slipRatio, ratio);
+            Array.Copy(ratio.LockHasValue ?? _lockRatioHasValue, _lockRatioHasValue, TargetCount);
+            Array.Copy(ratio.SlipHasValue ?? _slipRatioHasValue, _slipRatioHasValue, TargetCount);
         }
 
         /// <summary>Diag.Lock/Slip.SourceScaleCeiling* (docs\branch-dispatch-and-source-keyed-learning-report.md)
@@ -521,6 +533,9 @@ namespace QAdvanceFeedback
             values.Add(_clutchBiteOutput);
             // Slip Angle product values - appended after Clutch Bite (docs\slip-angle-design.md 9.8).
             values.AddRange(SlipAngleProductValues());
+            // 1.3.1 Raw Telemetry tier - appended LAST (AllPublishedProperties.ProductNames).
+            for (int i = 0; i < _lockRatio.Length; i++) values.Add(_lockRatioHasValue[i] ? (object)_lockRatio[i] : null);
+            for (int i = 0; i < _slipRatio.Length; i++) values.Add(_slipRatioHasValue[i] ? (object)_slipRatio[i] : null);
 
             // ORDER BELOW MUST EXACTLY MATCH AllPublishedProperties.DiagnosticNames() - read that
             // method alongside this one before reordering either. (Diag.GameId/Diag.CarId and

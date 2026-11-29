@@ -62,7 +62,7 @@ namespace QAdvanceFeedback.Tests.ShakeItEffects
             string[] product = AllPublishedProperties.ProductNames().ToArray();
             string[] diag = AllPublishedProperties.DiagnosticNames().ToArray();
 
-            Assert.Equal(66, product.Length);   // 62 + Clutch.Bite.Output (docs\clutch-bite-design.md) + 3 Slip Angle
+            Assert.Equal(84, product.Length);   // 62 + Clutch.Bite.Output (docs\clutch-bite-design.md) + 3 Slip Angle + 18 Raw Telemetry (1.3.1)
             Assert.DoesNotContain(product, n => n.Contains("ShakeIt"));
             Assert.Contains("Diag.ShakeIt.TapActive", diag);
             foreach (string w in new[] { "FrontLeft", "FrontRight", "RearLeft", "RearRight" })

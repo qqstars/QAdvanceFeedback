@@ -77,6 +77,15 @@ namespace QAdvanceFeedback.Core.RawCalculator
         /// <summary>No frame has named a track / car yet: there is no current calibration key.</summary>
         private bool _hasContext;
 
+        /// <summary>
+        /// 1.3.1 (owner, 2026-11-29): the current game is ALREADY confirmed to report real wheel speed / RPS (the plugin's
+        /// saved per-game answer). Set before each <see cref="Compute"/>. While neither this nor this session's own
+        /// <see cref="RatioSupportEvidence"/> confirms the game, the Raw Telemetry tier reads the fallback (Raw) values.
+        /// </summary>
+        public bool RatioConfirmed { get; set; }
+
+        private readonly RatioSupportEvidence _ratioEvidence = new RatioSupportEvidence();
+
         /// <summary>Whether the calibration holds any entry for the current (track, car) - see
         /// <see cref="Calibration.CalibrationDataProvider.HasCalibration"/>.</summary>
         public bool HasCalibrationForCurrentContext() =>
@@ -241,13 +250,17 @@ namespace QAdvanceFeedback.Core.RawCalculator
             WheelAggregate slipAggregate = Aggregator.ComputeAvailable(
                 slipScaled[Corners.FL], slipScaled[Corners.FR], slipScaled[Corners.RL], slipScaled[Corners.RR], slipWeights, out bool[] slipAggregateHasValue);
 
-            return new LegacyWheelLockSlipResult(
+            var result = new LegacyWheelLockSlipResult(
                 lockWheels,
                 lockAggregate.Front, lockAggregate.Rear, lockAggregate.Left, lockAggregate.Right, lockAggregate.All,
                 slipWheels,
                 slipAggregate.Front, slipAggregate.Rear, slipAggregate.Left, slipAggregate.Right, slipAggregate.All,
                 lockBranch, slipBranch,
                 lockAggregateHasValue, slipAggregateHasValue);
+            result.Ratio = ComputeRatioTier(sample, rawTelemetry, t, lockWeights, slipWeights, lockScaled, slipScaled,
+                groundSpeedOrFallback, lockBranch, slipBranch, out bool hasRatioData);
+            result.HasRatioData = hasRatioData;
+            return result;
         }
 
         private double ComputeBranchValue(
@@ -427,6 +440,139 @@ namespace QAdvanceFeedback.Core.RawCalculator
             }
         }
 
+
+        // ---------------------------------------------------------------- 1.3.1 RAW TELEMETRY TIER
+
+        /// <summary>Below this speed the wheel / car ratio is not trusted (a standing wheel divides by almost nothing).</summary>
+        public const double RatioMinSpeedKmh = 5.0;
+
+        /// <summary>The pedal a ratio needs before it reports: lock while braking, spin while on the throttle (like the
+        /// LongitudinalWheelSlipLearner plugin's 2 % gates).</summary>
+        public const double RatioGatePedalPercent = 2.0;
+
+        /// <summary>
+        /// THE RAW TELEMETRY TIER (owner, 2026-11-28; "Internal (Lock / Slip Raw Telemetry)"). Per wheel:
+        /// <list type="bullet">
+        /// <item>The wheel's speed RATIO to the car: its own wheel speed / ground speed when the game reports wheel speed,
+        /// otherwise |wheel RPS / speed| / the learned cruise ratio of its axle (SimHub's own RPS-to-speed calibration,
+        /// learned while cruising) when it reports wheel RPS.</item>
+        /// <item>Lock = (1 - ratio) x 100 % slip, reported while braking; Slip (spin) = (ratio - 1) x 100 %, reported
+        /// on the throttle. Each is mapped LINEARLY between the channel's Start % (0) and End % (100) - default 5-100 -
+        /// and faded in from 0 to 20 km/h like SimHub's own effect.</item>
+        /// <item>A wheel with ratio data but no usable ratio yet (too slow, the cruise ratio not learned) reads 0.</item>
+        /// <item>A wheel with NO wheel speed / RPS data at all reads its Raw value - the sensitivity calculation is the
+        /// fallback, so the type works in every game.</item>
+        /// <item>CONFIRMATION FIRST (owner, 2026-11-29): until the game is confirmed to report real wheel data
+        /// (<see cref="RatioConfirmed"/>, or <see cref="RatioSupportEvidence"/> this session) EVERY wheel reads its Raw
+        /// value; the wheels' ratios are only evidence. A capability flag with zeros behind it is never confirmed.</item>
+        /// </list>
+        /// </summary>
+        private LegacyWheelLockSlipResult ComputeRatioTier(ITelemetrySample sample, RawWheelTelemetrySnapshot raw, LegacyThresholds t,
+            AggregationWeights lockWeights, AggregationWeights slipWeights, double?[] lockRaw, double?[] slipRaw,
+            double? groundSpeedOrFallback, string lockBranch, string slipBranch, out bool hasRatioData)
+        {
+            hasRatioData = false;
+            bool confirmed = RatioConfirmed;
+            ITelemetryFrame newFrame = sample?.New;
+            ITelemetryFrame oldFrame = sample?.Old;
+            double? brake = newFrame?.BrakePercent;
+            double? throttle = newFrame?.ThrottlePercent;
+            bool braking = brake.HasValue ? brake.Value >= RatioGatePedalPercent : newFrame?.SpeedKmh < oldFrame?.SpeedKmh;
+            bool onThrottle = !throttle.HasValue || throttle.Value >= RatioGatePedalPercent;
+            double speedKmh = Math.Abs(newFrame?.SpeedKmh ?? groundSpeedOrFallback ?? 0.0);
+            double fadeIn = MathHelpers.Offset(0.0, 20.0, speedKmh, true);
+            Window(t.LockRatioStartPercent, t.LockRatioEndPercent, out double lockStart, out double lockEnd);
+            Window(t.SlipRatioStartPercent, t.SlipRatioEndPercent, out double slipStart, out double slipEnd);
+
+            // CONFIRMATION FIRST (owner, 2026-11-29): the wheels' ratios are evidence; only a confirmed game reads them.
+            var ratios = new double?[4];
+            var wheelHasData = new bool[4];
+            int believable = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                ratios[i] = WheelSpeedRatio(i, raw, newFrame, groundSpeedOrFallback, out wheelHasData[i]);
+                if (wheelHasData[i] && RatioSupportEvidence.Believable(ratios[i], speedKmh)) believable++;
+            }
+            double dtSeconds = sample?.Dt?.TotalSeconds ?? 0.0;
+            if (_ratioEvidence.Observe(_calibration.GameId, believable, dtSeconds)) confirmed = true;
+            hasRatioData = confirmed;
+
+            var lockValues = new double?[4];
+            var slipValues = new double?[4];
+            for (int i = 0; i < 4; i++)
+            {
+                double? ratio = ratios[i];
+                // Not confirmed, or no data for this wheel: the fallback (the sensitivity calculation, Raw's value).
+                if (!confirmed || !wheelHasData[i])
+                {
+                    lockValues[i] = lockRaw[i];
+                    slipValues[i] = slipRaw[i];
+                    continue;
+                }
+                if (!ratio.HasValue)
+                {
+                    lockValues[i] = 0.0;
+                    slipValues[i] = 0.0;
+                    continue;
+                }
+                double lockPercent = (1.0 - ratio.Value) * 100.0;
+                double spinPercent = (ratio.Value - 1.0) * 100.0;
+                lockValues[i] = braking ? ClampMath.To0100(MathHelpers.Offset(lockStart, lockEnd, lockPercent, true) * fadeIn * 100.0) : 0.0;
+                slipValues[i] = onThrottle ? ClampMath.To0100(MathHelpers.Offset(slipStart, slipEnd, spinPercent, true) * fadeIn * 100.0) : 0.0;
+            }
+
+            WheelAggregate lockAggregate = Aggregator.ComputeAvailable(
+                lockValues[Corners.FL], lockValues[Corners.FR], lockValues[Corners.RL], lockValues[Corners.RR], lockWeights, out bool[] lockHas);
+            WheelAggregate slipAggregate = Aggregator.ComputeAvailable(
+                slipValues[Corners.FL], slipValues[Corners.FR], slipValues[Corners.RL], slipValues[Corners.RR], slipWeights, out bool[] slipHas);
+            return new LegacyWheelLockSlipResult(
+                new Corners(lockValues[Corners.FL] ?? 0.0, lockValues[Corners.FR] ?? 0.0, lockValues[Corners.RL] ?? 0.0, lockValues[Corners.RR] ?? 0.0),
+                lockAggregate.Front, lockAggregate.Rear, lockAggregate.Left, lockAggregate.Right, lockAggregate.All,
+                new Corners(slipValues[Corners.FL] ?? 0.0, slipValues[Corners.FR] ?? 0.0, slipValues[Corners.RL] ?? 0.0, slipValues[Corners.RR] ?? 0.0),
+                slipAggregate.Front, slipAggregate.Rear, slipAggregate.Left, slipAggregate.Right, slipAggregate.All,
+                lockBranch, slipBranch, lockHas, slipHas);
+        }
+
+        /// <summary>A usable window: a non-finite or inverted pair falls back to the shipped 5-100.</summary>
+        private static void Window(double start, double end, out double s, out double e)
+        {
+            bool ok = ClampMath.IsFinite(start) && ClampMath.IsFinite(end) && start >= 0.0 && end > start;
+            s = ok ? start : Normalized.SourceIdentity.DefaultWindowStartPercent;
+            e = ok ? end : Normalized.SourceIdentity.DefaultWindowEndPercent;
+        }
+
+        /// <summary>
+        /// One wheel's speed relative to the car (1 = rolling freely, below 1 = slower / locking, above 1 = faster /
+        /// spinning). <paramref name="hasData"/>: the game reports wheel speed or wheel RPS for this wheel. Null when it
+        /// does but no ratio can be formed yet (too slow, or the RPS cruise ratio is not learned).
+        /// </summary>
+        private double? WheelSpeedRatio(int wheel, RawWheelTelemetrySnapshot raw, ITelemetryFrame frame, double? groundSpeedOrFallback,
+            out bool hasData)
+        {
+            hasData = false;
+            if (raw == null || frame == null) return null;
+
+            double? wheelSpeed = raw.CapabilityWheelsSpeed == true ? WheelSpeed(raw, wheel) : null;
+            if (wheelSpeed.HasValue && ClampMath.IsFinite(wheelSpeed.Value))
+            {
+                hasData = true;
+                double ground = Math.Abs(groundSpeedOrFallback ?? 0.0);
+                return ground > RatioMinSpeedKmh ? Math.Abs(wheelSpeed.Value) / ground : (double?)null;
+            }
+
+            double? rps = raw.CapabilityWheelsRPS == true ? WheelRotationRate(raw, wheel) : null;
+            if (rps.HasValue && ClampMath.IsFinite(rps.Value))
+            {
+                hasData = true;
+                double speed = Math.Abs(frame.SpeedKmh ?? 0.0);
+                if (!(speed > RatioMinSpeedKmh)) return null;
+                double? cruise = _calibration.GetRpsToSpeedCalibration(_trackIdWithConfig, _carModel, wheel < 2)
+                    ?.GetUnderlyingAutocalibration()?.GetAverage();
+                if (!(cruise > 1e-9)) return null;
+                return Math.Abs(rps.Value) / speed / cruise.Value;
+            }
+            return null;
+        }
 
         private static double? WheelRotationRate(RawWheelTelemetrySnapshot raw, int wheelIndex)
         {

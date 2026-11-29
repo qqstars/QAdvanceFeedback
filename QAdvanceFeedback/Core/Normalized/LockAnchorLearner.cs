@@ -555,6 +555,10 @@ namespace QAdvanceFeedback.Core.Normalized
             _acceptedObservations = 0;
         }
 
+        /// <summary>Forgets every key <paramref name="matches"/> (see <see cref="KeyedGripLearner.RemoveKeys"/>).</summary>
+        public int RemoveKeys(Func<string, bool> matches) =>
+            matches == null ? 0 : KeyedGripLearner.RemoveMatching(_keys, matches);
+
         /// <summary>Snapshots every key with at least one learned anchor - mirrors
         /// <see cref="KeyedGripLearner.ExportAll"/>'s own convention.</summary>
         public Dictionary<string, LockAnchorState> ExportAll()

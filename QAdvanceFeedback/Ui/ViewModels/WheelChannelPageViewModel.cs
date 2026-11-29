@@ -41,6 +41,13 @@ namespace QAdvanceFeedback.Ui.ViewModels
                 CustomReference.Refresh();
                 KeyData.OnSourceChanged();
                 Curve.OnSourceChanged();
+                Trigger.Refresh();   // 1.3.1: the window / the sensitivity follow the shown type
+            };
+            // 1.3.1: the Raw Telemetry window is part of the learning key.
+            Trigger.WindowChanged += (s, e) =>
+            {
+                KeyData.OnSourceChanged();
+                Curve.OnSourceChanged();
             };
         }
 

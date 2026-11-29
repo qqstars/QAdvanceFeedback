@@ -84,14 +84,15 @@ namespace QAdvanceFeedback.Tests
         }
 
         [Fact]
-        public void SeedLegacy_seeds_only_a_brand_new_key_never_an_already_imported_one()
+        public void SeedLegacy_never_seeds_a_key_of_any_game()
         {
             var learner = new KeyedGripLearner();
             learner.SeedLegacy(3.0, 250);
 
-            // A brand-new key (never observed, never imported) picks up the legacy seed as its own
-            // cold-start value instead of the generic 1.0 seed.
-            Assert.Equal(3.0, learner.LearnedPeakG("NewGame", "NewCar"), 6);
+            // The legacy import belongs to no game, so it is never borrowed (owner, 2026-11-29: borrowing stays within one
+            // game): a brand-new key starts from the generic seed with no samples of its own.
+            Assert.Equal(GripLearner.SeedPeakG, learner.LearnedPeakG("NewGame", "NewCar"), 6);
+            Assert.Equal(0, learner.Samples("NewGame", "NewCar"));
 
             // A key that was already restored from a real per-car snapshot must NOT be overwritten by
             // the legacy seed.

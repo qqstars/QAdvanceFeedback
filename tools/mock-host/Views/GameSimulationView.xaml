@@ -221,6 +221,10 @@
                     <CheckBox Content="Wheel slip" IsChecked="{Binding ReportsWheelSlip}" Margin="0,2" />
                     <CheckBox Content="Ground speed" IsChecked="{Binding ReportsGroundSpeed}" Margin="0,2" />
                     <CheckBox Content="Yaw rate" IsChecked="{Binding ReportsYawRate}" Margin="0,2" />
+                    <CheckBox Content="Wheel speed / RPS read 0 (flags still set)" IsChecked="{Binding WheelDataReadsZero}" Margin="0,2" />
+                    <TextBlock Opacity="0.7" TextWrapping="Wrap" Margin="0,6,0,2"
+                               Text="&quot;Internal (Raw Telemetry)&quot; starts every game on the fallback. Tick Wheel speed or Wheel rotation (RPS) and drive 3 s at 20 km/h or more with the wheels near 100 % to confirm the game; it then reads the ratio, for good (use another Game name to see the fallback again). With RPS only, the RPS cruise ratio is learned first (a few seconds at a steady speed). &quot;Read 0&quot; simulates a game that sets the flags but sends zeros: it is never confirmed." />
+                    <TextBlock Text="{Binding RatioStatus}" TextWrapping="Wrap" Margin="0,2" FontWeight="SemiBold" />
                 </StackPanel>
             </GroupBox>
             <GroupBox Header="Extra SimHub properties" Margin="0,0,0,12">

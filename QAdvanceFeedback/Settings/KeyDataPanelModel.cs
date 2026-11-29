@@ -34,8 +34,6 @@ namespace QAdvanceFeedback.Settings
         BorrowedSurface,
         /// <summary>Borrowed from another car in the same game.</summary>
         BorrowedCar,
-        /// <summary>Borrowed from another game.</summary>
-        BorrowedGame,
         /// <summary>Slip borrowing from Wheel Lock's learning.</summary>
         FromLock,
     }
@@ -111,7 +109,15 @@ namespace QAdvanceFeedback.Settings
         public static string Identity(WheelChannelSettings ch, bool isLockChannel)
         {
             string identity = Identity(ch);
-            if (identity == null || ch.SourceMode != SourceMode.ShakeIt || ch.ShakeItAlgorithm == null) return identity;
+            if (identity == null) return null;
+            // 1.3.1: a Raw Telemetry channel's window is part of its key (a non-default window only), so learning
+            // under another window never mixes; so is the isFallback flag - the ratio marker once the game is confirmed to
+            // report wheel data (a Custom channel reading exactly the Raw Telemetry rows is the same signal).
+            if (ch.SourceMode == SourceMode.InternalRawTelemetry
+                || (ch.SourceMode == SourceMode.Custom && RawSourceFallback.MatchesRawTelemetry(ch, isLockChannel)))
+                return SourceIdentity.WithRatio(SourceIdentity.WithWindow(identity, ch.RatioStartPercent, ch.RatioEndPercent),
+                    KnownSourceColdStartReference.CurrentGameIsRatio());
+            if (ch.SourceMode != SourceMode.ShakeIt || ch.ShakeItAlgorithm == null) return identity;
             return identity + ch.ShakeItAlgorithm.Fingerprint(isLockChannel);
         }
 
@@ -145,10 +151,10 @@ namespace QAdvanceFeedback.Settings
         /// </summary>
         /// <summary>The indicator's share for a ceiling saved in an earlier session without evidence.</summary>
         public const double EarlierSessionShare = 0.5;
-        /// <summary>The indicator's shares for a borrowed reference: same car other surface / other car / other game.</summary>
+        /// <summary>The indicator's shares for a borrowed reference: same car other surface / other car (borrowing never
+        /// crosses games - owner, 2026-11-29).</summary>
         public const double BorrowedSurfaceShare = 0.5;
         public const double BorrowedCarShare = 0.3;
-        public const double BorrowedGameShare = 0.1;
         /// <summary>The indicator's share while Slip borrows from Wheel Lock's learning.</summary>
         public const double FromLockShare = 0.3;
         /// <summary>The least a key with real data shows (1%, Orange "Learning - 1% confident"): its learning has
@@ -188,11 +194,10 @@ namespace QAdvanceFeedback.Settings
                 {
                     case ColdStartTier.Tier4: Consider(BorrowedSurfaceShare, KeyDataOrigin.BorrowedSurface); break;
                     case ColdStartTier.Tier3: Consider(BorrowedCarShare, KeyDataOrigin.BorrowedCar); break;
-                    case ColdStartTier.Tier2: Consider(BorrowedGameShare, KeyDataOrigin.BorrowedGame); break;
                 }
                 if (!isLock && learner.CrossChannelLockConfidence(gameId, car, sourceIdentity) > 0.0) Consider(FromLockShare, KeyDataOrigin.FromLock);
                 borrowed = origin == KeyDataOrigin.BorrowedSurface || origin == KeyDataOrigin.BorrowedCar
-                           || origin == KeyDataOrigin.BorrowedGame || origin == KeyDataOrigin.FromLock;
+                           || origin == KeyDataOrigin.FromLock;
             }
             if (!isLock) return new KeyDataMaturity(sMax, sMax, sMax, origin, borrowed, own);
             double s90 = Math.Min(sMax, ClampMath.To01(engine.LockAnchors.PhysicalS90RatioConfidence(gameId, car, sourceIdentity)));

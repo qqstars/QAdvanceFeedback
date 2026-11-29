@@ -55,6 +55,33 @@ namespace QAdvanceFeedback.Settings
         public WheelSourceSet ShakeItSources { get; set; }
         public WheelSourceSet ViperSources { get; set; }
         public WheelSourceSet CustomSources { get; set; }
+        /// <summary>1.3.1: the "Internal (Raw Telemetry)" archive.</summary>
+        public WheelSourceSet RawTelemetrySources { get; set; }
+
+        private double _ratioStartPercent = SourceIdentity.DefaultWindowStartPercent;
+        private double _ratioEndPercent = SourceIdentity.DefaultWindowEndPercent;
+
+        /// <summary>
+        /// 1.3.1 RAW TELEMETRY WINDOW (owner, 2026-11-28): the slip-ratio % at which this channel's Raw Telemetry starts
+        /// (0) - Lock: how much slower than the car the wheel turns; Slip: how much faster. Default 5. Kept 0..199.
+        /// </summary>
+        public double RatioStartPercent
+        {
+            get => _ratioStartPercent;
+            set => _ratioStartPercent = ClampMath.IsFinite(value) ? System.Math.Max(0.0, System.Math.Min(199.0, value)) : SourceIdentity.DefaultWindowStartPercent;
+        }
+
+        /// <summary>The slip-ratio % at which it is full (100). Default 100; kept 1..200 (spin can exceed 100 %: the
+        /// wheel's surface running at twice the car's speed).</summary>
+        public double RatioEndPercent
+        {
+            get => _ratioEndPercent;
+            set => _ratioEndPercent = ClampMath.IsFinite(value) ? System.Math.Max(1.0, System.Math.Min(200.0, value)) : SourceIdentity.DefaultWindowEndPercent;
+        }
+
+        /// <summary>Both Internal types (<see cref="Settings.SourceMode.Manual"/> - "Internal (Sensitivity Window)" - and
+        /// <see cref="Settings.SourceMode.InternalRawTelemetry"/>).</summary>
+        public static bool IsInternal(SourceMode mode) => mode == SourceMode.Manual || mode == SourceMode.InternalRawTelemetry;
 
         /// <summary>The archive slot for one mode, created on demand.</summary>
         private WheelSourceSet ArchiveFor(SourceMode mode)
@@ -64,6 +91,7 @@ namespace QAdvanceFeedback.Settings
                 case SourceMode.ShakeIt: return ShakeItSources ?? (ShakeItSources = new WheelSourceSet());
                 case SourceMode.Viper: return ViperSources ?? (ViperSources = new WheelSourceSet());
                 case SourceMode.Custom: return CustomSources ?? (CustomSources = new WheelSourceSet());
+                case SourceMode.InternalRawTelemetry: return RawTelemetrySources ?? (RawTelemetrySources = new WheelSourceSet());
                 default: return RawSources ?? (RawSources = new WheelSourceSet());
             }
         }
@@ -104,6 +132,7 @@ namespace QAdvanceFeedback.Settings
                 case SourceMode.ShakeIt: ShakeItSources = current; break;
                 case SourceMode.Viper: ViperSources = current; break;
                 case SourceMode.Custom: CustomSources = current; break;
+                case SourceMode.InternalRawTelemetry: RawTelemetrySources = current; break;
                 default: RawSources = current; break;
             }
         }
@@ -348,7 +377,11 @@ namespace QAdvanceFeedback.Settings
             // Global shipped default is now Manual/Raw (docs\relative-fallback-and-raw-default-report.md
             // - FLIPPED from the previous ShakeIt default; see SourceMode's own remarks for the evidence)
             // - NOT ApplyMotorsExportDefaults (which would force ShakeIt).
+            // 1.3.1 (owner, 2026-11-28): the shipped default is "Internal (Raw Telemetry)" - its Raw-sources archive is
+            // seeded with the Sensitivity Window rows first, so switching to "Internal (Sensitivity Window)" restores them.
             settings.ResetSourcesToDefault(isLockChannel);
+            settings.ArchiveCurrentSources();
+            settings.ApplyRawTelemetryDefaults(isLockChannel);
             settings.Projector.ApplyPreset(
                 ProjectorPreset.Curve,
                 isLockChannel ? ProjectionChannel.Lock : ProjectionChannel.Slip);
@@ -422,6 +455,22 @@ namespace QAdvanceFeedback.Settings
         /// these rows. They are kept so the preset still classifies as ShakeIt and existing configs stay
         /// identical. Availability is not checked here: the page shows whether ShakeIt is set up and
         /// supported, and the plugin falls back to Raw per channel (docs\shakeit-source-design.md).</summary>
+        /// <summary>1.3.1: the "Internal (Raw Telemetry)" rows - this channel's own Raw Telemetry properties.</summary>
+        public void ApplyRawTelemetryDefaults(bool isLockChannel)
+        {
+            SourceFrontLeft = DefaultWheelSources.RawTelemetryPropertyName(isLockChannel, "FrontLeft");
+            SourceFrontRight = DefaultWheelSources.RawTelemetryPropertyName(isLockChannel, "FrontRight");
+            SourceRearLeft = DefaultWheelSources.RawTelemetryPropertyName(isLockChannel, "RearLeft");
+            SourceRearRight = DefaultWheelSources.RawTelemetryPropertyName(isLockChannel, "RearRight");
+
+            ScriptTypeFrontLeft = ScriptType.Plain;
+            ScriptTypeFrontRight = ScriptType.Plain;
+            ScriptTypeRearLeft = ScriptType.Plain;
+            ScriptTypeRearRight = ScriptType.Plain;
+
+            SourceMode = SourceMode.InternalRawTelemetry;
+        }
+
         public void ApplyMotorsExportDefaults(bool isLockChannel)
         {
             SourceFrontLeft = MotorsExportPropertyNames.GetWheelPropertyName(isLockChannel, MotorsExportPropertyNames.FrontLeft);
@@ -479,6 +528,7 @@ namespace QAdvanceFeedback.Settings
         {
             if (SourceMode == SourceMode.ShakeIt) ApplyMotorsExportDefaults(isLockChannel);
             else if (SourceMode == SourceMode.Viper) ApplyViperDefaults(isLockChannel);
+            else if (SourceMode == SourceMode.InternalRawTelemetry) ApplyRawTelemetryDefaults(isLockChannel);
             else ResetSourcesToDefault(isLockChannel);
         }
 

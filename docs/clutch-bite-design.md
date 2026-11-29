@@ -59,7 +59,7 @@ The goal is a QAdvanceFeedback clutch-bite feel that simulates a real car:
 | Bite Point Mode | Auto / Manual | Auto | Manual: Bite Point is final. Auto: Bite Point is the starting point the learning moves from. |
 | Bite Point | 10–90 | 50 | Clutch position (0 released … 100 fully pressed, the game's `[Clutch]` convention) where output is 100. Always editable. |
 | Faded Range | 1–50 | 30 | Distance either side of the bite where output reaches 0. |
-| Gamma | 1.0–6.0 | 2.5 | S-curve steepness (1 = straight line). |
+| Gamma | 1.0–6.0 | 3.0 | S-curve steepness (1 = straight line). |
 | Fallback clutch axis | a SimHub controller axis, or none | none | Used when the game gives no clutch, and always by the Test Effect. |
 | Invert axis | on/off | off | For pedals that read 100 % when released. |
 

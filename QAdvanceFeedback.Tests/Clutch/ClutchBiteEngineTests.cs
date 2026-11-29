@@ -175,7 +175,7 @@ namespace QAdvanceFeedback.Tests.Clutch
             // Slip Angle (docs\slip-angle-design.md 9.8) appended its names after Clutch's.
             int slipAngle = Core.SlipAngle.SlipAnglePublishedNames.ProductNames.Length;
             int slipAngleDiag = Core.SlipAngle.SlipAnglePublishedNames.DiagnosticNames.Length;
-            Assert.Equal(63 + slipAngle, names.Count);
+            Assert.Equal(63 + slipAngle + 18, names.Count);   // 1.3.1: + 18 Raw Telemetry names, appended last
             Assert.Equal("Clutch.Bite.Output", names[62]);
             Assert.Equal(AllPublishedProperties.ClutchDiagnosticNames, AllPublishedProperties.DiagnosticNames().Skip(AllPublishedProperties.DiagnosticNames().Count() - 5 - slipAngleDiag).Take(5).ToArray());
         }

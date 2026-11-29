@@ -185,6 +185,18 @@ namespace QAdvanceFeedback.Core.Runtime
         /// audit found no <c>FeedbackCapabilities</c> flag covers at all.</summary>
         public Dictionary<string, bool> SurfaceSupportByGame = new Dictionary<string, bool>();
 
+        /// <summary>
+        /// 1.3.1 (owner, 2026-11-29): the games CONFIRMED to report real wheel speed or wheel RPS
+        /// (<c>Core.RawCalculator.RatioSupportEvidence</c>: seconds of believable wheel ratios at speed, never the capability
+        /// flag alone) - their Raw Telemetry tier reads the real slip ratio, its learning key carries the ratio marker and
+        /// "Internal (Raw Telemetry)" takes the Viper-like cold-start / manual defaults (Lock 15, Slip 10). One way only: a
+        /// confirmed game stays confirmed. Remembered so the menu shows the right defaults after a restart.
+        /// <para/>
+        /// Replaces the first 1.3.1 build's <c>RatioSupportByGame</c>, which trusted the capability flag; that section is
+        /// not read (a game the old rule marked is confirmed again by evidence, once).
+        /// </summary>
+        public Dictionary<string, bool> RatioConfirmedByGame = new Dictionary<string, bool>();
+
         /// <summary>Version 4: the Lock channel's shared, (game,car)-only physical-limit detector - see
         /// <c>NormalizedWheelLockSlipEngine.LockPhysicalReference</c>/<c>KeyedGripLearner.ExportAll</c>/
         /// <c>ImportAll</c>.</summary>

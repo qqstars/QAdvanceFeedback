@@ -12,7 +12,7 @@ namespace QAdvanceFeedback.Integration.ShakeIt
     /// before the plugin started (or across a restart) still reaches the live plugin. Null-safe
     /// throughout: with no plugin, settings read as null and publishes do nothing.
     /// </summary>
-    public sealed class PluginPanelHost : IPanelHost, IShakeItSourceStateHost, IClutchHost, ISlipAngleEffectHost, ILearningMaturityHost, ICalibrationResetHost
+    public sealed class PluginPanelHost : IPanelHost, IShakeItSourceStateHost, IClutchHost, ISlipAngleEffectHost, ILearningMaturityHost, ICalibrationResetHost, IRatioSupportHost
     {
         /// <summary>The plugin's published ShakeIt Built-in source state per channel (docs\shakeit-source-design.md §4);
         /// NotSetUp for both with no plugin.</summary>
@@ -65,6 +65,7 @@ namespace QAdvanceFeedback.Integration.ShakeIt
         public QAdvanceFeedbackSettings Settings => Plugin?.Settings;
         public SettingsHub Hub => Plugin?.Hub;
         public string CurrentGameId => Plugin?.CurrentGameId;
+        public bool CurrentGameHasRatioData => Plugin?.CurrentGameReportsWheelData ?? false;
         public global::QAdvanceFeedback.Core.SourceNativeness CurrentLockNativeness => Plugin?.CurrentLockNativeness ?? global::QAdvanceFeedback.Core.SourceNativeness.Unknown;
         public global::QAdvanceFeedback.Core.SourceNativeness CurrentSlipNativeness => Plugin?.CurrentSlipNativeness ?? global::QAdvanceFeedback.Core.SourceNativeness.Unknown;
         public int KeyDataRevision => Plugin?.KeyDataRevision ?? 0;

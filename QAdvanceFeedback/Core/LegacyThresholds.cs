@@ -54,6 +54,15 @@ namespace QAdvanceFeedback.Core
         /// </summary>
         public double LockSensibility;
 
+        /// <summary>
+        /// 1.3.1 Raw Telemetry window (owner, 2026-11-28): the slip-ratio % at which Lock / Slip start (0) and are full
+        /// (100) - the wheel's longitudinal slip ratio, mapped linearly between them. Default 5 % to 100 %.
+        /// </summary>
+        public double LockRatioStartPercent;
+        public double LockRatioEndPercent;
+        public double SlipRatioStartPercent;
+        public double SlipRatioEndPercent;
+
         /// <summary>The shipped defaults - Lock's brake threshold and Slip's throttle threshold at their
         /// ordinary values, but Slip's OWN brake threshold ships at 100 (effectively disabled) per this
         /// struct's own remarks. Plus Lock's sensitivity at its own default (50).</summary>
@@ -62,7 +71,11 @@ namespace QAdvanceFeedback.Core
             LockBrakeThresholdPercent = 20.0,
             SlipBrakeThresholdPercent = 100.0,
             SlipThrottleThresholdPercent = 40.0,
-            LockSensibility = 50.0
+            LockSensibility = 50.0,
+            LockRatioStartPercent = 5.0,
+            LockRatioEndPercent = 100.0,
+            SlipRatioStartPercent = 5.0,
+            SlipRatioEndPercent = 100.0,
         };
     }
 }

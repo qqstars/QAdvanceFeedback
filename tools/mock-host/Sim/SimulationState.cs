@@ -58,6 +58,10 @@ namespace MockHost.Sim
         public bool ReportsGroundSpeed { get; set; } = true;
         public bool ReportsYawRate { get; set; } = true;
 
+        /// <summary>The capability flags stay set but every wheel speed / RPS reads 0 - a game that claims wheel data it
+        /// never sends (1.3.1: the plugin must never confirm such a game).</summary>
+        public bool WheelDataReadsZero { get; set; }
+
         /// <summary>Extra SimHub properties by full name (DataCorePlugin.GameRawData.X), already parsed to
         /// double / bool / string.</summary>
         [JsonIgnore]

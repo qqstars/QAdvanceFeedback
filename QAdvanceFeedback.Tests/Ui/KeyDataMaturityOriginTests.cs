@@ -157,7 +157,7 @@ namespace QAdvanceFeedback.Tests.Ui
         public void Every_origin_has_English_and_Chinese_text_without_spaces_in_the_Chinese()
         {
             var zh = StringTableZhHans.Create();
-            foreach (string o in new[] { "EarlierSession", "BorrowedSurface", "BorrowedCar", "BorrowedGame", "FromLock" })
+            foreach (string o in new[] { "EarlierSession", "BorrowedSurface", "BorrowedCar", "FromLock" })
             {
                 Assert.False(string.IsNullOrWhiteSpace(Strings.Get("Learning.Indicator.Origin." + o)));
                 Assert.DoesNotContain(" ", zh["Learning.Indicator.Origin." + o]);

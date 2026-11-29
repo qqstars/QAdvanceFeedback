@@ -11,7 +11,7 @@ namespace QAdvanceFeedback.Settings
     /// </summary>
     public sealed class ClutchBiteSettings
     {
-        private double _bitePoint = 50.0, _fadedRange = 30.0, _gamma = 2.5;
+        private double _bitePoint = 50.0, _fadedRange = 30.0, _gamma = 3.0;
 
         /// <summary>When the output applies, by the pedal's last direction of movement.</summary>
         public ClutchApplyDirection Apply { get; set; } = ClutchApplyDirection.PressAndRelease;

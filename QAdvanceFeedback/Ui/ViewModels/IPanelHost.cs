@@ -3,6 +3,16 @@ using QAdvanceFeedback.Settings;
 
 namespace QAdvanceFeedback.Ui.ViewModels
 {
+    /// <summary>
+    /// Optional host capability (1.3.1): whether the current game (the running one, or the last one at the menu) has
+    /// reported wheel speed / RPS to the Raw Telemetry tier - drives the Raw Telemetry status line (orange while on the
+    /// fallback, white once the slip ratio is read). A host without it counts as "not yet" (the fallback).
+    /// </summary>
+    public interface IRatioSupportHost
+    {
+        bool CurrentGameHasRatioData { get; }
+    }
+
     /// <summary>What the ShakeIt panel view models need from the running plugin. The plugin implements it;
     /// tests use a stand-in with real settings and a real hub.</summary>
     public interface IPanelHost : ITestEffectHost

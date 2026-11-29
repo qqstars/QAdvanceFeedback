@@ -98,7 +98,7 @@ namespace QAdvanceFeedback.Tests.Ui
             ClutchBiteViewModel vm = NewVm();
             _clutch.FinalBite = 60;
             vm.Refresh();
-            Assert.Equal(ClutchBiteCurve.Points(60, 30, 2.5).Select(p => p.Y), vm.Graph.Curve.Select(p => p.Y));
+            Assert.Equal(ClutchBiteCurve.Points(60, 30, 3.0).Select(p => p.Y), vm.Graph.Curve.Select(p => p.Y));
             Assert.Equal(60.0, vm.Graph.BiteMarker);
             Assert.Equal(50.0, vm.Graph.ConfiguredMarker);   // Auto: the configured value is marked too
 

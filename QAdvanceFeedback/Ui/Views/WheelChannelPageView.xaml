@@ -97,6 +97,26 @@
           </Grid>
           <TextBlock Text="{Binding Note}" TextWrapping="Wrap" FontStyle="Italic"/>
 
+          <!-- 1.3.1 RAW TELEMETRY WINDOW (owner, 2026-11-28): only for "Internal (Lock / Slip Raw Telemetry)". -->
+          <Grid x:Name="RatioWindowRows" Visibility="{Binding ShowRatioWindow, Mode=OneWay, Converter={StaticResource VisibleWhen}}">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" SharedSizeGroup="ChannelAlign"/><ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding RatioStartLabel}" ToolTip="{Binding RatioNote}"/>
+            <c:NumericEditor Grid.Row="0" Grid.Column="1" x:Name="RatioStartEditor" Value="{Binding RatioStart}" StringFormat="0.#"
+                             Minimum="0" Maximum="199" Interval="1" ToolTip="{Binding RatioNote}"/>
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding RatioEndLabel}" ToolTip="{Binding RatioNote}"/>
+            <c:NumericEditor Grid.Row="1" Grid.Column="1" x:Name="RatioEndEditor" Value="{Binding RatioEnd}" StringFormat="0.#"
+                             Minimum="1" Maximum="200" Interval="1" ToolTip="{Binding RatioNote}"/>
+          </Grid>
+          <TextBlock Text="{Binding RatioNote}" TextWrapping="Wrap" FontStyle="Italic"
+                     Visibility="{Binding ShowRatioWindow, Mode=OneWay, Converter={StaticResource VisibleWhen}}"/>
+          <TextBlock Text="{Binding RatioError, Mode=OneWay}" TextWrapping="Wrap" Foreground="#FFCC4400"
+                     Visibility="{Binding ShowRatioError, Mode=OneWay, Converter={StaticResource VisibleWhen}}"/>
+
           <Grid x:Name="SensibilityRow" Visibility="{Binding ShowSensibility, Converter={StaticResource VisibleWhen}}">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="Auto" SharedSizeGroup="ChannelAlign"/><ColumnDefinition Width="Auto"/>
@@ -113,8 +133,20 @@
         <StackPanel>
           <StackPanel DataContext="{Binding Sources}">
             <!-- Fallback estimate warning (the APPLIED source is Plugin Internal on an estimate branch). -->
-            <TextBlock DataContext="{Binding FallbackWarning}" TextWrapping="Wrap" FontWeight="Bold" Foreground="DarkOrange" Margin="4,0,4,4"
-                       Text="{Binding Text}" Visibility="{Binding ShowWarning, Converter={StaticResource VisibleWhen}}"/>
+            <TextBlock DataContext="{Binding FallbackWarning}" TextWrapping="Wrap" FontWeight="Bold" Margin="4,0,4,4"
+                       Text="{Binding Text}" Visibility="{Binding ShowWarning, Converter={StaticResource VisibleWhen}}">
+              <!-- Orange while on a fallback, white once Raw Telemetry reads the game's wheel speed / RPS (1.3.1). -->
+              <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                  <Setter Property="Foreground" Value="White"/>
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsWarning}" Value="True">
+                      <Setter Property="Foreground" Value="DarkOrange"/>
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </TextBlock.Style>
+            </TextBlock>
             <!-- Source mode toggle - ALWAYS at the top of this section, ALWAYS visible and switchable. A Grid so
                  the Add/Remove-game button below is flush with "Source:" on its left and with the dropdown on
                  its right (owner, 2026-09-29): column 1 is star-sized and the ComboBox stretches into it. -->
@@ -129,6 +161,7 @@
               <ComboBox Grid.Row="0" Grid.Column="1" x:Name="SourceModeCombo" HorizontalAlignment="Stretch"
                         SelectedValuePath="Tag" SelectedValue="{Binding ModeTag}"
                         v:EventCommand.DropDownOpened="{Binding RefreshCommand}">
+                <ComboBoxItem Tag="InternalRawTelemetry" Content="{Binding RawTelemetryLabel}"/>
                 <ComboBoxItem Tag="Manual" Content="{Binding ManualLabel}"/>
                 <!-- Hidden while the ShakeIt source is not set up, unless it is the shown or saved source - then
                      marked "(not set up)". A hidden option is also disabled, so the keyboard cannot reach it. -->
@@ -189,6 +222,8 @@
                        Visibility="{Binding ShowViperUnavailableNote, Converter={StaticResource VisibleWhen}}"/>
             <TextBlock Text="{Binding ManualNote}" TextWrapping="Wrap" FontStyle="Italic"
                        Visibility="{Binding ShowManualNote, Converter={StaticResource VisibleWhen}}"/>
+            <TextBlock x:Name="RawTelemetryNoteText" Text="{Binding RawTelemetryNote}" TextWrapping="Wrap" FontStyle="Italic"
+                       Visibility="{Binding ShowRawTelemetryNote, Converter={StaticResource VisibleWhen}}"/>
 
             <TextBlock Text="{Binding SourcesNote}" TextWrapping="Wrap" FontStyle="Italic"/>
             <TextBlock Text="{Binding ContractNote}" TextWrapping="Wrap" FontStyle="Italic"/>

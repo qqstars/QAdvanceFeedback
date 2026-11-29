@@ -55,6 +55,15 @@
         /// EXCLUDED FROM "RESTORE ALL DEFAULTS", which resets only the three known presets - a driver's
         /// hand-written configuration is not something this plugin has a default for.
         /// </summary>
-        Custom = 3
+        Custom = 3,
+
+        /// <summary>
+        /// 1.3.1 (owner, 2026-11-28): "Internal (Lock Raw Telemetry)" / "Internal (Slip Raw Telemetry)" - this plugin's
+        /// own Raw Telemetry tier (<c>QAdvanceFeedback.WheelLock.RawTelemetry.*</c> / <c>WheelSlip.RawTelemetry.*</c>):
+        /// the wheel's longitudinal slip ratio mapped between the channel's Start % and End %, with the sensitivity
+        /// calculation as the fallback for a game without wheel speed / RPS data. The shipped default. Its own learning
+        /// key, so it never shares SMax / S90 / S75 with <see cref="Manual"/> ("Internal (Sensitivity Window)").
+        /// </summary>
+        InternalRawTelemetry = 4
     }
 }

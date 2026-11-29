@@ -83,8 +83,8 @@ namespace MockHost.ViewModels
         private double _lateralG, _longitudinalG, _yawRate, _lateralVelocity;
         private bool _autoWave, _waveProperties;
         private double _wavePeriod = 4;
-        private bool _reportsWheelSpeed = true, _reportsWheelRps = true, _reportsWheelSlip = true, _reportsGroundSpeed = true, _reportsYawRate = true;
-        private string _status = string.Empty, _message = string.Empty, _health = string.Empty, _sourceHint = string.Empty;
+        private bool _reportsWheelSpeed = true, _reportsWheelRps = true, _reportsWheelSlip = true, _reportsGroundSpeed = true, _reportsYawRate = true, _wheelDataReadsZero;
+        private string _status = string.Empty, _message = string.Empty, _health = string.Empty, _sourceHint = string.Empty, _ratioStatus = string.Empty;
 
         public GameSimulationViewModel(PluginRunner runner, string path)
         {
@@ -140,12 +140,18 @@ namespace MockHost.ViewModels
         public bool ReportsWheelSlip { get => _reportsWheelSlip; set => Set(ref _reportsWheelSlip, value); }
         public bool ReportsGroundSpeed { get => _reportsGroundSpeed; set => Set(ref _reportsGroundSpeed, value); }
         public bool ReportsYawRate { get => _reportsYawRate; set => Set(ref _reportsYawRate, value); }
+        public bool WheelDataReadsZero { get => _wheelDataReadsZero; set => Set(ref _wheelDataReadsZero, value); }
 
         public string Status { get => _status; private set => SetProperty(ref _status, value); }
         public string Message { get => _message; private set => SetProperty(ref _message, value); }
         /// <summary>The current game has a per-wheel source in QAdvanceFeedback.SlipAngleSource.json whose properties are
         /// not all in the extra properties below - the plugin would find them missing (empty otherwise).</summary>
         public string SourceHint { get => _sourceHint; private set => SetProperty(ref _sourceHint, value); }
+
+        /// <summary>1.3.1: which tier "Internal (Lock / Slip Raw Telemetry)" uses for the current game - the wheel
+        /// speed ratio with the Start / End window and the Viper-like reference (SMax Lock 15 / Slip 10), or the
+        /// fallback (the ShakeIt Raw port, SMax 66 / 64). The plugin's own per-game answer, re-read every status tick.</summary>
+        public string RatioStatus { get => _ratioStatus; private set => SetProperty(ref _ratioStatus, value); }
 
         /// <summary>The plugin's own health registry (what its settings page reports), one line per problem.</summary>
         public string Health { get => _health; private set => SetProperty(ref _health, value); }
@@ -180,7 +186,7 @@ namespace MockHost.ViewModels
                 AutoWave = AutoWave, WaveProperties = WaveProperties, WavePeriodSeconds = WavePeriod,
                 Wheels = Wheels.Select(w => w.ToState()).ToArray(),
                 ReportsWheelSpeed = ReportsWheelSpeed, ReportsWheelRps = ReportsWheelRps, ReportsWheelSlip = ReportsWheelSlip,
-                ReportsGroundSpeed = ReportsGroundSpeed, ReportsYawRate = ReportsYawRate,
+                ReportsGroundSpeed = ReportsGroundSpeed, ReportsYawRate = ReportsYawRate, WheelDataReadsZero = WheelDataReadsZero,
                 Properties = properties,
             };
         }
@@ -247,7 +253,23 @@ namespace MockHost.ViewModels
                 .Select(h => "Health: " + h.Subsystem + " (" + h.Severity + ") " + FirstLine(h.Detail)).ToList();
             if (!string.IsNullOrEmpty(_runner.InitNote)) problems.Insert(0, _runner.InitNote);
             SourceHint = MissingSourceHint();
+            RatioStatus = RatioStatusText();
             Health = string.Join(Environment.NewLine, problems);
+        }
+
+        private string RatioStatusText()
+        {
+            bool ratio = false;
+            try { ratio = QAdvanceFeedback.KnownSourceColdStartReference.CurrentGameHasRatioData?.Invoke() == true; }
+            catch (Exception) { }
+            return ratio
+                ? string.Format(CultureInfo.InvariantCulture,
+                    "Raw Telemetry: this game is CONFIRMED to report wheel speed / RPS (saved, for good) - the ratio tier (Start / End window), learning keys marked #ratio, reference SMax Lock {0:0} / Slip {1:0}.",
+                    QAdvanceFeedback.KnownSourceColdStartReference.LockRatioSMax, QAdvanceFeedback.KnownSourceColdStartReference.SlipRatioSMax)
+                : string.Format(CultureInfo.InvariantCulture,
+                    "Raw Telemetry: not confirmed yet - the fallback (Raw, Lock sensitivity), reference SMax Lock {0:0} / Slip {1:0}. Confirming needs {2:0} s at {3:0} km/h or more with believable wheel speeds.",
+                    QAdvanceFeedback.KnownSourceColdStartReference.LockRawSMax, QAdvanceFeedback.KnownSourceColdStartReference.SlipRawSMax,
+                    QAdvanceFeedback.Core.RawCalculator.RatioSupportEvidence.RequiredSeconds, QAdvanceFeedback.Core.RawCalculator.RatioSupportEvidence.MinSpeedKmh);
         }
 
         private static string FirstLine(string text)
@@ -292,7 +314,7 @@ namespace MockHost.ViewModels
                 LateralG = s.LateralG; LongitudinalG = s.LongitudinalG; YawRate = s.YawRateDegPerSec; LateralVelocity = s.LateralVelocityMps;
                 AutoWave = s.AutoWave; WaveProperties = s.WaveProperties; WavePeriod = s.WavePeriodSeconds;
                 ReportsWheelSpeed = s.ReportsWheelSpeed; ReportsWheelRps = s.ReportsWheelRps; ReportsWheelSlip = s.ReportsWheelSlip;
-                ReportsGroundSpeed = s.ReportsGroundSpeed; ReportsYawRate = s.ReportsYawRate;
+                ReportsGroundSpeed = s.ReportsGroundSpeed; ReportsYawRate = s.ReportsYawRate; WheelDataReadsZero = s.WheelDataReadsZero;
                 for (int i = 0; i < Wheels.Count && s.Wheels != null && i < s.Wheels.Length; i++) Wheels[i].Load(s.Wheels[i]);
                 foreach (KeyValuePair<string, string> p in file.Properties ?? new List<KeyValuePair<string, string>>())
                     Properties.Add(NewRow(p.Key, p.Value));

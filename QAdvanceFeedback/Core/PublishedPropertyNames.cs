@@ -26,6 +26,15 @@ namespace QAdvanceFeedback.Core
 
         /// <summary>All 18 names this plugin publishes (9 targets x 2 channels), Lock first then
         /// Slip, each in <see cref="Targets"/> order.</summary>
+        /// <summary>
+        /// 1.3.1 (owner, 2026-11-28): the RAW TELEMETRY tier - the wheel's longitudinal slip ratio (from wheel speed, or
+        /// wheel RPS against the learned cruise ratio) mapped through the channel's Start / End % window, published beside
+        /// Raw. Read by the "Internal (Lock / Slip Raw Telemetry)" source type. A game with no wheel speed / RPS data
+        /// publishes its Raw value here (the sensitivity calculation is the fallback).
+        /// </summary>
+        public const string RatioLockPrefix = "WheelLock.RawTelemetry.";
+        public const string RatioSlipPrefix = "WheelSlip.RawTelemetry.";
+
         public static IEnumerable<string> AllNames()
         {
             foreach (string t in Targets) yield return LockPrefix + t;

@@ -201,7 +201,8 @@ namespace QAdvanceFeedback.Tests
 
             Assert.Equal(59.2500, projector.Project(76.0), 3); // Max Grip plateau's own lower edge
             Assert.Equal(60.0000, projector.Project(78.0), 3); // Max Grip anchor itself
-            Assert.Equal(60.727, projector.Project(80.0), 3); // Max Grip plateau's own upper edge
+            // 1.3.1: the Max point is 95/100 (was 100/100) - the slope right of Max Grip is steeper (60.727 before).
+            Assert.Equal(60.941, projector.Project(80.0), 3); // Max Grip plateau's own upper edge
         }
 
         [Fact]
@@ -225,7 +226,7 @@ namespace QAdvanceFeedback.Tests
 
             Assert.Equal(69.125, projector.Project(76.0), 3); // Max Grip plateau's own lower edge
             Assert.Equal(70.0000, projector.Project(78.0), 3); // Max Grip anchor itself - now 70, not 75
-            Assert.Equal(70.5455, projector.Project(80.0), 2);
+            Assert.Equal(70.7059, projector.Project(80.0), 3);   // 1.3.1: Max point 95/100 (70.5455 before)
         }
 
         /// <summary>RANGE = 0 must degrade gracefully to the un-flattened curve (no hidden points
@@ -1071,14 +1072,15 @@ namespace QAdvanceFeedback.Tests
         [Theory]
         [InlineData(ProjectionChannel.Lock)]
         [InlineData(ProjectionChannel.Slip)]
-        public void ApplyPreset_curve_sets_end_to_100_on_both_channels(ProjectionChannel channel)
+        public void ApplyPreset_curve_sets_end_to_95_on_both_channels(ProjectionChannel channel)
         {
             var s = Defaults();
             s.EndInput = 55.0;
 
             s.ApplyPreset(ProjectorPreset.Curve, channel);
 
-            Assert.Equal(100.0, s.EndInput);
+            Assert.Equal(95.0, s.EndInput);   // 1.3.1: Max point 100/100 -> 95/100
+            Assert.Equal(100.0, s.EndOutput);
         }
 
         [Theory]

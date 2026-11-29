@@ -50,5 +50,12 @@ namespace QAdvanceFeedback.Settings
             string channelPrefix = isLockChannel ? PublishedPropertyNames.LockPrefix : PublishedPropertyNames.SlipPrefix;
             return PluginPublishedPrefix + channelPrefix + wheelSuffix;
         }
+
+        /// <summary>1.3.1: the Raw Telemetry tier's property for one wheel - the "Internal (Raw Telemetry)" rows.</summary>
+        public static string RawTelemetryPropertyName(bool isLockChannel, string wheelSuffix)
+        {
+            string channelPrefix = isLockChannel ? PublishedPropertyNames.RatioLockPrefix : PublishedPropertyNames.RatioSlipPrefix;
+            return PluginPublishedPrefix + channelPrefix + wheelSuffix;
+        }
     }
 }

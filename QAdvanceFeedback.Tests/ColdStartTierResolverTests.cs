@@ -51,14 +51,14 @@ namespace QAdvanceFeedback.Tests
         }
 
         private static Store EveryTier() => new Store()
-            .Add("GameB", "CarX", ShakeIt, "", 50, 20.0)   // Tier 2 candidate for GameA/CarA
+            .Add("GameB", "CarX", ShakeIt, "", 50, 20.0)   // another game: never a candidate (owner, 2026-11-29)
             .Add("GameA", "CarB", ShakeIt, "", 40, 30.0)   // Tier 3 candidate
             .Add("GameA", "CarA", ShakeIt, "Dry", 30, 40.0); // Tier 4 candidate when querying "Wet"
 
         [Theory]
         [InlineData("Wet", true, true, true, ColdStartTier.Tier4, "GameA|#|CarA|#|ShakeIt|#|Dry", 40.0)]
         [InlineData("Wet", false, true, true, ColdStartTier.Tier3, "GameA|#|CarB|#|ShakeIt|#|", 30.0)]
-        [InlineData("Wet", false, false, true, ColdStartTier.Tier2, "GameB|#|CarX|#|ShakeIt|#|", 20.0)]
+        [InlineData("Wet", false, false, true, ColdStartTier.Tier1, null, 0.0)]   // another game: never borrowed
         [InlineData("Wet", false, false, false, ColdStartTier.Tier1, null, 0.0)]
         public void Picks_most_specific_tier(string surface, bool tier4, bool tier3, bool tier2,
             ColdStartTier expected, string expectedKey, double expectedCeiling)
@@ -85,10 +85,27 @@ namespace QAdvanceFeedback.Tests
             Assert.Equal(0.0, ceiling);
 
             // ...and a Raw candidate is found for a Raw key even when a richer ShakeIt one exists.
-            store.Add("GameC", "CarQ", Raw, "", 1, 7.0);
-            Assert.Equal(ColdStartTier.Tier2, store.Resolve("GameA", "CarA", Raw, "Wet", out key, out ceiling));
-            Assert.Equal(QAdvanceFeedback.Core.KeyRules.SourceKeys.RekeyLearnerKey("GameC|#|CarQ|#|Raw|#|"), key);
+            store.Add("GameA", "CarQ", Raw, "", 1, 7.0);
+            Assert.Equal(ColdStartTier.Tier3, store.Resolve("GameA", "CarA", Raw, "Wet", out key, out ceiling));
+            Assert.Equal(QAdvanceFeedback.Core.KeyRules.SourceKeys.RekeyLearnerKey("GameA|#|CarQ|#|Raw|#|"), key);
             Assert.Equal(7.0, ceiling);
+        }
+
+        [Fact]
+        public void Another_game_is_never_borrowed_from_even_with_the_most_evidence()
+        {
+            // Owner, 2026-11-29: borrowing stays within one game - for Lock, Slip, Slip Angle and Clutch alike.
+            Store store = new Store()
+                .Add("GameB", "CarA", ShakeIt, "", 5000, 60.0)
+                .Add("GameB", "CarA", ShakeIt, "Wet", 5000, 61.0)
+                .Add("GameC", "CarZ", ShakeIt, "", 9000, 62.0);
+            Assert.Equal(ColdStartTier.Tier1, store.Resolve("GameA", "CarA", ShakeIt, "Wet", out string key, out double ceiling));
+            Assert.Null(key);
+            Assert.Equal(0.0, ceiling);
+
+            store.Add("GameA", "CarB", ShakeIt, "", 1, 9.0);
+            Assert.Equal(ColdStartTier.Tier3, store.Resolve("GameA", "CarA", ShakeIt, "Wet", out key, out ceiling));
+            Assert.Equal(9.0, ceiling);
         }
 
         [Fact]
@@ -128,9 +145,9 @@ namespace QAdvanceFeedback.Tests
             Store store = new Store()
                 .Add("GameA", "CarB", ShakeIt, "", 0, 9.0)    // known, no evidence
                 .Add("GameA", "CarC", ShakeIt, "", 5, null)   // evidence, no average
-                .Add("GameB", "CarX", ShakeIt, "", 1, 4.0);
-            Assert.Equal(ColdStartTier.Tier2, store.Resolve("GameA", "CarA", ShakeIt, "", out string key, out _));
-            Assert.Equal(QAdvanceFeedback.Core.KeyRules.SourceKeys.RekeyLearnerKey("GameB|#|CarX|#|ShakeIt|#|"), key);
+                .Add("GameA", "CarD", ShakeIt, "", 1, 4.0);
+            Assert.Equal(ColdStartTier.Tier3, store.Resolve("GameA", "CarA", ShakeIt, "", out string key, out _));
+            Assert.Equal(QAdvanceFeedback.Core.KeyRules.SourceKeys.RekeyLearnerKey("GameA|#|CarD|#|ShakeIt|#|"), key);
         }
 
         [Fact]

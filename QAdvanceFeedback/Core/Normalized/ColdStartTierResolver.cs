@@ -11,11 +11,11 @@ namespace QAdvanceFeedback.Core.Normalized
     /// <c>ColdStartTierResolverEquivalenceTests</c>.
     /// <para/>
     /// Given the key that is COLD (gameId, carId, sourceIdentity, currentSurfaceBucket), scans every
-    /// OTHER known key that has evidence and the SAME source identity, and returns the most SPECIFIC
+    /// OTHER known key that has evidence, the SAME source identity and the SAME GAME, and returns the most SPECIFIC
     /// tier with at least one candidate: <see cref="ColdStartTier.Tier4"/> (same game+car, different
-    /// surface) over <see cref="ColdStartTier.Tier3"/> (same game, different car) over
-    /// <see cref="ColdStartTier.Tier2"/> (different game) over <see cref="ColdStartTier.Tier1"/>
-    /// (nothing). Within a tier the candidate with the MOST SAMPLES wins; a tie goes to the
+    /// surface) over <see cref="ColdStartTier.Tier3"/> (same game, different car) over <see cref="ColdStartTier.Tier1"/>
+    /// (nothing). BORROWING NEVER CROSSES GAMES (owner, 2026-11-29): another game's key is never a candidate, so
+    /// <see cref="ColdStartTier.Tier2"/> is never returned any more (the value stays for older files and the floors). Within a tier the candidate with the MOST SAMPLES wins; a tie goes to the
     /// lexicographically (ordinal) smallest key. Tier 4 is only ever considered when the caller gives a
     /// real surface hint AND that exact surface has no evidence of its own yet (see
     /// <see cref="KeyedScaleLearner"/>'s remarks on why: a surface-tagged sibling of the same
@@ -94,9 +94,11 @@ namespace QAdvanceFeedback.Core.Normalized
                 // SAME INPUT SOURCE ONLY - a Raw reference must never be used for a ShakeIt key or vice versa.
                 if (!string.Equals(s, sourceIdentity ?? string.Empty, StringComparison.Ordinal)) continue;
 
+                // SAME GAME ONLY (owner, 2026-11-29): no borrowing from another game.
+                if (!string.Equals(g, gameId ?? string.Empty, StringComparison.Ordinal)) continue;
+
                 ColdStartTier candidateTier;
-                if (!string.Equals(g, gameId ?? string.Empty, StringComparison.Ordinal)) candidateTier = ColdStartTier.Tier2;
-                else if (!string.Equals(c, carId ?? string.Empty, StringComparison.Ordinal)) candidateTier = ColdStartTier.Tier3;
+                if (!string.Equals(c, carId ?? string.Empty, StringComparison.Ordinal)) candidateTier = ColdStartTier.Tier3;
                 else if (!string.IsNullOrEmpty(currentSurfaceBucket) && !currentSurfaceAlreadyHasOwnEvidence
                     && !string.Equals(surf, currentSurfaceBucket, StringComparison.Ordinal))
                 {

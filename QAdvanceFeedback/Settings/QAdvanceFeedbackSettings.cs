@@ -14,7 +14,48 @@ namespace QAdvanceFeedback.Settings
     /// </summary>
     public sealed class QAdvanceFeedbackSettings
     {
-        public int Version { get; set; } = 1;
+        public int Version { get; set; } = CurrentVersion;
+
+        /// <summary>
+        /// The config's schema version. 2 (1.3.1, owner, 2026-11-28): "Plugin Internal" became two types - see
+        /// <see cref="MigrateToCurrent"/>. A config without it (or 1) is migrated once at plugin start.
+        /// </summary>
+        public const int CurrentVersion = 2;
+
+        /// <summary>
+        /// ONE-TIME MIGRATION of a config written before 1.3.1 (owner, 2026-11-28):
+        /// <list type="bullet">
+        /// <item>a channel on "Plugin Internal" with its shipped Raw rows moves to the new default
+        /// "Internal (Raw Telemetry)" (its learning starts again under the new key - accepted by the owner); a channel
+        /// whose rows were edited, or on ShakeIt / Viper / Custom, stays as it is;</item>
+        /// <item>a Lock / Slip curve still on the shipped Curve preset gets its Max point at 95 / 100 (was 100 / 100), so
+        /// the output is full a little earlier past the learned SMax.</item>
+        /// </list>
+        /// True when anything changed (the caller saves). Idempotent: stamps <see cref="CurrentVersion"/>.
+        /// </summary>
+        public bool MigrateToCurrent()
+        {
+            if (Version >= CurrentVersion) return false;
+            MigrateChannel(Lock, isLock: true);
+            MigrateChannel(Slip, isLock: false);
+            Version = CurrentVersion;
+            return true;
+        }
+
+        private static void MigrateChannel(WheelChannelSettings channel, bool isLock)
+        {
+            if (channel == null) return;
+            if (channel.SourceMode == SourceMode.Manual && RawSourceFallback.MatchesRaw(channel, isLock))
+                channel.SwitchSourceMode(SourceMode.InternalRawTelemetry, isLock);
+            if (channel.Projector != null && channel.Projector.Preset == Core.Projection.ProjectorPreset.Curve)
+            {
+                var oldShipped = new Core.Projection.ProjectorSettings();
+                oldShipped.ApplyPreset(Core.Projection.ProjectorPreset.Curve, isLock ? Core.Projection.ProjectionChannel.Lock : Core.Projection.ProjectionChannel.Slip);
+                oldShipped.EndInput = 100.0;   // the pre-1.3.1 shipped Max point
+                if (Newtonsoft.Json.JsonConvert.SerializeObject(channel.Projector) == Newtonsoft.Json.JsonConvert.SerializeObject(oldShipped))
+                    channel.Projector.EndInput = Core.Projection.ProjectorSettings.CurveEndInput;
+            }
+        }
 
         /// <summary>
         /// The shipped starting points per source type - see <see cref="Settings.KeyDataPointDefaults"/>.
