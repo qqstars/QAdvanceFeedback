@@ -52,7 +52,12 @@ namespace QAdvanceFeedback.Core.Localization
             // currently reports the four expected properties - see SettingsControl.xaml.cs's own remarks. ----
             ["Sources.Mode.Label"] = "Source:",
             ["Source.FallbackWarning.LockSlip"] = "Not natively supported by this game — using the fallback estimate (speed/RPM).",
-            ["Sources.Mode.Manual"] = "Plugin Internal",
+            ["Sources.Mode.Manual"] = "Internal (Sensitivity Window)",
+            ["Source.RawTelemetry.Fallback"] = "No wheel speed / RPS from this game yet - Raw Telemetry is using the fallback (Fallback sensitivity).",
+            ["Source.RawTelemetry.Active"] = "This game reports wheel speed / RPS - Raw Telemetry reads the slip ratio (Start / End % window).",
+            ["Sources.Mode.InternalRawTelemetry"] = "Internal (Raw Telemetry)",
+            ["Sources.Mode.InternalRawTelemetry.Lock"] = "Internal (Lock Raw Telemetry)",
+            ["Sources.Mode.InternalRawTelemetry.Slip"] = "Internal (Slip Raw Telemetry)",
             ["Sources.Mode.ShakeIt"] = "ShakeIt Built-in",
             // ShakeIt Built-in source states (docs\shakeit-source-design.md §4) and its algorithm block (§6).
             ["Sources.Mode.ShakeIt.NotSetUp"] = "ShakeIt Built-in (not set up)",
@@ -80,8 +85,10 @@ namespace QAdvanceFeedback.Core.Localization
             ["Sources.CustomRef.SMax"] = "Reference Max-Grip",
             ["Sources.CustomRef.S90"] = "Reference 90% Grip",
             ["Sources.CustomRef.S75"] = "Reference 75% Grip",
-            ["Sources.Mode.ManualNote.Lock"] = "Plugin Internal: each wheel reads this plugin's own computed value by default. You can still point any wheel's Source field at another SimHub property that reports a 0-100 value for that wheel - 0 means the wheel isn't locking at all, 100 means it's fully locked.",
-            ["Sources.Mode.ManualNote.Slip"] = "Plugin Internal: each wheel reads this plugin's own computed value by default. You can still point any wheel's Source field at another SimHub property that reports a 0-100 value for that wheel - 0 means the wheel isn't slipping at all, 100 means it's fully spinning.",
+            ["Sources.Mode.ManualNote.Lock"] = "Internal (Sensitivity Window): each wheel reads this plugin's Raw value - SimHub ShakeIt's own calculation, shaped by Lock sensitivity. You can still point any wheel's Source field at another SimHub property that reports a 0-100 value for that wheel (0 = not locking, 100 = fully locked). Learns separately from Internal (Lock Raw Telemetry).",
+            ["Sources.Mode.ManualNote.Slip"] = "Internal (Sensitivity Window): each wheel reads this plugin's Raw value - SimHub ShakeIt's own calculation. You can still point any wheel's Source field at another SimHub property that reports a 0-100 value for that wheel (0 = not slipping, 100 = fully spinning). Learns separately from Internal (Slip Raw Telemetry).",
+            ["Sources.Mode.RawTelemetryNote.Lock"] = "Internal (Lock Raw Telemetry): each wheel reads this plugin's Raw Telemetry - how much slower the wheel turns than the car (its slip ratio, from wheel speed or wheel RPS), mapped between Start % and End % under Trigger Threshold. Games without wheel speed / RPS data use the sensitivity calculation instead. Learns separately from Internal (Sensitivity Window).",
+            ["Sources.Mode.RawTelemetryNote.Slip"] = "Internal (Slip Raw Telemetry): each wheel reads this plugin's Raw Telemetry - how much faster the wheel turns than the car (wheelspin, from wheel speed or wheel RPS), mapped between Start % and End % under Trigger Threshold. Games without wheel speed / RPS data use the Raw calculation instead. Learns separately from Internal (Sensitivity Window).",
 
             // ---- TRIGGER THRESHOLD (its own section, above Sources - owner-requested restructure;
             // was previously inside "Sources". Deliberately deviates from SimHub's own hard-coded
@@ -95,7 +102,14 @@ namespace QAdvanceFeedback.Core.Localization
             ["Sources.Threshold.Lock.Note"] = "Below this brake percentage, Wheel Lock is silent: the Normalized and Projected values read 0, whichever Source is selected. Default 20%. NOTE the Raw values are deliberately NOT gated by this on most titles - Raw exists to reproduce SimHub ShakeIt exactly, and ShakeIt has no pedal threshold of its own, so gating it would make Raw and ShakeIt disagree. Raw is gated only on the simple pedal-and-speed fallback algorithms, where this threshold replaces the fixed 20% ShakeIt hard-codes there. Everything you actually drive from - Normalized, Projected, and the ShakeIt effects fed by them - respects this setting on every title. If Source is set to ShakeIt Plugin Output Properties, ShakeIt also applies its OWN internal gate before publishing, so this threshold can only make the channel MORE restrictive, never less - lowering it will not make ShakeIt's values appear any earlier.",
             ["Sources.Threshold.Slip.Note"] = "Slip checks the brake threshold FIRST: if the brake pedal is pressed past its own threshold, that takes priority and slip reads the same braking value Lock does. Only if brake is below its threshold is throttle checked against its own threshold (and only while the clutch is under 5%, SimHub's own fixed rule). Below whichever threshold applies, Wheel Slip is silent: the Normalized and Projected values read 0, whichever Source is selected - see Wheel Lock's own note above for why the Raw values are deliberately not gated the same way, and for the ShakeIt composition caveat. Default: brake pedal pressed 100% (which means only throttle pedal pressed, checked against its own 40% default, will trigger Wheel Slip) - a deliberate choice so Slip is throttle-only out of the box, even though SimHub's own built-in legacy algorithm applies the identical brake gate to Slip as it does to Lock. Lower the brake threshold toward 20% (matching Wheel Lock's own default) if you prefer Slip to respond to braking the same way SimHub's own algorithm and Wheel Lock do.",
             ["Sources.Threshold.LockSensibility"] = "Lock sensitivity",
-            ["Sources.Threshold.LockSensibility.Note"] = "Matches SimHub's own \"Lock sensitivity\" setting exactly (0-100, default 50). Higher values respond sooner to a firm brake, but also cap how strong the reading can ever get - only the default (50) can reach a genuine full-strength reading; values above 50 trade top-end strength for an earlier response.",
+            ["Sources.Threshold.LockSensibility.Note"] = "For games reporting wheel RPS: the window of slip ratio (wheel speed / car speed) in which Lock rises from 0 to full. 0: 90-100%, 25: 70-100%, 50: 50-80%, 75: 27.5-47.5%, 100: 5-15%. Find the slip at which a critical lock happens in your game and set it to match. Games with no wheel data use it as a braking threshold instead; games reporting wheel speed do not use it.",
+            ["Sources.Threshold.LockSensibility.Fallback"] = "Fallback sensitivity",
+            ["Sources.Threshold.LockSensibility.FallbackNote"] = "Only for games without wheel speed / RPS data, whose Raw Telemetry falls back to the sensitivity calculation. For games reporting wheel RPS it would be the window of slip ratio (wheel speed / car speed) in which Lock rises from 0 to full: 0: 90-100%, 25: 70-100%, 50: 50-80%, 75: 27.5-47.5%, 100: 5-15%. Games with no wheel data use it as a braking threshold.",
+            ["Sources.Threshold.RatioStart"] = "Start (%)",
+            ["Sources.Threshold.RatioEnd"] = "End (%)",
+            ["Sources.Threshold.Ratio.Lock.Note"] = "Raw Telemetry window: the wheel's slip ratio - how much slower than the car it turns - at which Lock starts (Start) and is full (End), linear in between. Default 5% to 100%. A tyre grips best around 10-15% slip, so the learned SMax usually lands near there.",
+            ["Sources.Threshold.Ratio.Slip.Note"] = "Raw Telemetry window: the wheel's spin - how much faster than the car it turns - at which Slip starts (Start) and is full (End), linear in between. Default 5% to 100%. Spin can exceed 100% (200% = the wheel's surface at three times the car's speed).",
+            ["Sources.Threshold.Ratio.Invalid"] = "Start must be below End.",
 
             // ---- AGGREGATION (docs\aggregation-report.md) - how the four wheels above combine into
             // Front/Rear/Left/Right/All. The owner's own physically-motivated Max/Min axle blend +
@@ -329,7 +343,6 @@ namespace QAdvanceFeedback.Core.Localization
             ["Learning.Indicator.Origin.EarlierSession"] = "Learned in an earlier session - confirming as you drive",
             ["Learning.Indicator.Origin.BorrowedSurface"] = "Borrowed from this car on another surface",
             ["Learning.Indicator.Origin.BorrowedCar"] = "Borrowed from another car in this game",
-            ["Learning.Indicator.Origin.BorrowedGame"] = "Borrowed from another game",
             ["Learning.Indicator.Origin.FromLock"] = "Borrowed from Wheel Lock's learning",
             ["Learning.Indicator.SlipAngle.Progress"] = "Learning - {0}% confident (peak not confirmed yet)",
             ["Learning.Indicator.SlipAngle.KBorrowed"] = "Front / rear balance (k) borrowed from this car on another surface",
@@ -637,7 +650,6 @@ namespace QAdvanceFeedback.Core.Localization
             ["SlipAngle.Surface.Source.Unknown"] = "no surface reported - kept",
             ["SlipAngle.Surface.Borrow.Tier4"] = "No confirmed window on this surface yet - starting from this car's window on another surface.",
             ["SlipAngle.Surface.Borrow.Tier3"] = "No confirmed window on this surface yet - starting from another car in this game.",
-            ["SlipAngle.Surface.Borrow.Tier2"] = "No confirmed window on this surface yet - starting from another game.",
             ["SlipAngle.Surface.Borrow.Tier1"] = "No confirmed window on this surface yet - starting from the shipped 5 / 8 / 10°.",
             ["SlipAngle.GeneralSourceType.Label"] = "Global Source Type Mode:",
             ["SlipAngle.Telemetry.Type.Label"] = "Telemetry Type:",

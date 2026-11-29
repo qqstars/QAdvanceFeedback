@@ -45,6 +45,8 @@ namespace QAdvanceFeedback.Ui.ViewModels
             Header = Strings.Get("Group.Sources");
             ModeLabel = Strings.Get("Sources.Mode.Label");
             ManualLabel = Strings.Get("Sources.Mode.Manual");
+            RawTelemetryLabel = Strings.Get(isLock ? "Sources.Mode.InternalRawTelemetry.Lock" : "Sources.Mode.InternalRawTelemetry.Slip");
+            RawTelemetryNote = Strings.Get(isLock ? "Sources.Mode.RawTelemetryNote.Lock" : "Sources.Mode.RawTelemetryNote.Slip");
             ViperLabel = Strings.Get("Sources.Mode.Viper");
             CustomLabel = Strings.Get("Sources.Mode.Custom");
             SourcesNote = Strings.Get("Sources.Note");
@@ -70,6 +72,13 @@ namespace QAdvanceFeedback.Ui.ViewModels
         /// after the Raw shadow flipped, and after a draft reload: the key data and the curve re-key.</summary>
         public event EventHandler SourceChanged;
 
+        /// <summary>1.3.1: this channel's switch also moved the OTHER channel's source (the two Internal types are kept in
+        /// step) - the page refreshes the other tab (<see cref="OnPartnerSourceSynced"/>).</summary>
+        public event EventHandler PartnerSourceSynced;
+
+        /// <summary>The other channel's switch moved this channel's draft source: re-read it and re-key.</summary>
+        public void OnPartnerSourceSynced() => AfterSourceEdit();
+
         /// <summary>Raised just BEFORE the Viper game button changes the supported-game list (which moves both
         /// channels onto a different source): a pending key data edit belongs to the source being left and
         /// must be written first (the old page's FlushKeyDataPersistNow).</summary>
@@ -79,6 +88,8 @@ namespace QAdvanceFeedback.Ui.ViewModels
         public string Header { get; }
         public string ModeLabel { get; }
         public string ManualLabel { get; }
+        /// <summary>1.3.1: "Internal (Lock / Slip Raw Telemetry)".</summary>
+        public string RawTelemetryLabel { get; }
         public string ViperLabel { get; }
         public string CustomLabel { get; }
 
@@ -115,10 +126,14 @@ namespace QAdvanceFeedback.Ui.ViewModels
             {
                 WheelChannelSettings ch = Channel;
                 if (ch == null || ch.SourceMode == value) return;
-                // The hub's own switch (one public method), so a page switch and a panel switch match.
+                WheelChannelSettings partner = IsLock ? S.Slip : S.Lock;
+                SourceMode? partnerBefore = partner?.SourceMode;
+                // The hub's own switch (one public method), so a page switch and a panel switch match. It also keeps
+                // the two Internal types in step across Lock and Slip (1.3.1) - the other tab then follows.
                 SettingsHub.SwitchSource(S, ch, value, IsLock);
                 Ctx.Draft.MarkEdited();
                 AfterSourceEdit();
+                if (partner != null && partnerBefore != partner.SourceMode) PartnerSourceSynced?.Invoke(this, EventArgs.Empty);
             }
         }
 
@@ -243,7 +258,10 @@ namespace QAdvanceFeedback.Ui.ViewModels
                     SourceFrontRight = ch.SourceFrontRight, ScriptTypeFrontRight = Coerce(ch.ScriptTypeFrontRight),
                     SourceRearLeft = ch.SourceRearLeft, ScriptTypeRearLeft = Coerce(ch.ScriptTypeRearLeft),
                     SourceRearRight = ch.SourceRearRight, ScriptTypeRearRight = Coerce(ch.ScriptTypeRearRight),
-                    ShakeItAlgorithm = ch.ShakeItAlgorithm
+                    ShakeItAlgorithm = ch.ShakeItAlgorithm,
+                    // 1.3.1: a Raw Telemetry channel's window is part of its key.
+                    RatioStartPercent = ch.RatioStartPercent,
+                    RatioEndPercent = ch.RatioEndPercent,
                 };
                 return KeyDataPanelModel.Identity(shown, IsLock);
             }
@@ -272,6 +290,7 @@ namespace QAdvanceFeedback.Ui.ViewModels
         public string ViperSetupNote { get; }
         public string ViperUnavailableNote { get; }
         public string ManualNote { get; }
+        public string RawTelemetryNote { get; }
 
         private bool IsViper => Mode == SourceMode.Viper;
 
@@ -286,6 +305,7 @@ namespace QAdvanceFeedback.Ui.ViewModels
         public bool ShowViperUnavailableNote => IsViper && !_viperAvailable && !_shadowing;
         /// <summary>Plugin Internal alone - the presets fill the rows themselves.</summary>
         public bool ShowManualNote => Mode == SourceMode.Manual;
+        public bool ShowRawTelemetryNote => Mode == SourceMode.InternalRawTelemetry;
 
         // ------------------------------------------------------------------ Viper game button
 
@@ -362,7 +382,8 @@ namespace QAdvanceFeedback.Ui.ViewModels
         /// <summary>The warning follows the applied source and the branch nativeness (refreshed once a second
         /// while the tab is shown).</summary>
         public void RefreshFallbackWarning() =>
-            FallbackWarning.Refresh(Saved?.SourceMode, IsLock ? Ctx.Host.CurrentLockNativeness : Ctx.Host.CurrentSlipNativeness);
+            FallbackWarning.Refresh(Saved?.SourceMode, IsLock ? Ctx.Host.CurrentLockNativeness : Ctx.Host.CurrentSlipNativeness,
+                (Ctx.Host as IRatioSupportHost)?.CurrentGameHasRatioData == true);
 
         private void AfterSourceEdit()
         {

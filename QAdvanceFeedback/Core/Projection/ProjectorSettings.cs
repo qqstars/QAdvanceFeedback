@@ -157,6 +157,12 @@ namespace QAdvanceFeedback.Core.Projection
         /// <see cref="Settings.WheelChannelSettings"/>'s field initialisers) because a traction cue
         /// wants to come in earlier and land more gently than a braking one.
         /// </summary>
+        /// <summary>
+        /// 1.3.1 (owner, 2026-11-28): the Lock / Slip Curve preset's Max point - input 95 gives output 100 (was 100 / 100),
+        /// so past the learned SMax the output reaches full a little sooner (sharper, like the sensitivity window's feel).
+        /// </summary>
+        public const double CurveEndInput = 95.0;
+
         public void ApplyPreset(ProjectorPreset preset, ProjectionChannel channel = ProjectionChannel.Lock)
         {
             Preset = preset;
@@ -239,7 +245,7 @@ namespace QAdvanceFeedback.Core.Projection
                         // validated "generally good" on both Raw and ShakeIt) - this is an output-curve
                         // ceiling change only, not a severity-math change.
                         StartInput = 20.0;
-                        EndInput = 100.0;
+                        EndInput = CurveEndInput;   // 1.3.1: Max point 95 / 100 (owner, 2026-11-28)
                         SlightlyInput = 30.0; SlightlyOutput = 10.0;
                         ModerateInput = 62.0; ModerateOutput = 35.0;
                         CriticalInput = 78.0; CriticalOutput = 70.0;
@@ -278,7 +284,7 @@ namespace QAdvanceFeedback.Core.Projection
                     // release-1060-report.md, Part 4d) - matching the sibling 1.0.6.2 branch's own
                     // value, per the owner's own 1.0.6.0 request.
                     StartInput = 20.0;
-                    EndInput = 100.0;
+                    EndInput = CurveEndInput;   // 1.3.1: Max point 95 / 100 (owner, 2026-11-28)
                     SlightlyInput = 30.0; SlightlyOutput = 10.0;
                     ModerateInput = 62.0; ModerateOutput = 30.0;
                     CriticalInput = 78.0; CriticalOutput = 60.0;

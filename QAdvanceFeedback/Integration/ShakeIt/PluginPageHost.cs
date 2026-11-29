@@ -25,7 +25,7 @@ namespace QAdvanceFeedback.Integration.ShakeIt
     /// script editor / version code, so the page asks the plugin rather than re-deriving what the engine
     /// reads. Everything that touches SimHub or WPF lives here, never in a view model.
     /// </summary>
-    public sealed class PluginPageHost : IPluginSettingsPageHost, ILearningMaturityHost, ICalibrationResetHost, IUpdateHost
+    public sealed class PluginPageHost : IPluginSettingsPageHost, ILearningMaturityHost, ICalibrationResetHost, IUpdateHost, IRatioSupportHost
     {
         private readonly QAdvanceFeedback _plugin;
         private readonly PluginManager _pluginManager;
@@ -50,6 +50,7 @@ namespace QAdvanceFeedback.Integration.ShakeIt
         public SettingsHub Hub => _plugin.Hub;
         public string CurrentGameId => _plugin.CurrentGameId;
         public SourceNativeness CurrentLockNativeness => _plugin.CurrentLockNativeness;
+        public bool CurrentGameHasRatioData => _plugin.CurrentGameReportsWheelData;
         public SourceNativeness CurrentSlipNativeness => _plugin.CurrentSlipNativeness;
         public int KeyDataRevision => _plugin.KeyDataRevision;
 

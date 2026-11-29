@@ -35,14 +35,14 @@ namespace QAdvanceFeedback.Tests.SlipAngle
         public void Product_list_gains_exactly_the_three_names_at_the_end()
         {
             string[] names = AllPublishedProperties.ProductNames().ToArray();
-            Assert.Equal(66, names.Length);
+            Assert.Equal(84, names.Length);   // 1.3.1: + 18 Raw Telemetry names AFTER Slip Angle's three
             Assert.Equal("Clutch.Bite.Output", names[62]);
             Assert.Equal(new[]
             {
                 "QAdvanceFeedback.SlipAngle.Raw.All",
                 "QAdvanceFeedback.SlipAngle.Normalized.All",
                 "QAdvanceFeedback.SlipAngle.Projected.All",
-            }, names.Skip(63).Select(n => "QAdvanceFeedback." + n).ToArray());
+            }, names.Skip(63).Take(3).Select(n => "QAdvanceFeedback." + n).ToArray());
         }
 
         [Fact]

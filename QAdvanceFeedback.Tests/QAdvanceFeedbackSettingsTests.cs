@@ -17,10 +17,11 @@ namespace QAdvanceFeedback.Tests
             // Global default is now Manual/Raw (docs\relative-fallback-and-raw-default-report.md -
             // FLIPPED from the earlier ShakeIt Plugin Output Properties default) - see
             // WheelChannelSettings.SourceMode's own remarks for the evidence.
-            Assert.Equal(SourceMode.Manual, settings.Lock.SourceMode);
-            Assert.Equal(SourceMode.Manual, settings.Slip.SourceMode);
-            Assert.Equal("QAdvanceFeedback.WheelLock.Raw.FrontLeft", settings.Lock.SourceFrontLeft);
-            Assert.Equal("QAdvanceFeedback.WheelSlip.Raw.FrontLeft", settings.Slip.SourceFrontLeft);
+            // 1.3.1: "Internal (Lock / Slip Raw Telemetry)" is the shipped type.
+            Assert.Equal(SourceMode.InternalRawTelemetry, settings.Lock.SourceMode);
+            Assert.Equal(SourceMode.InternalRawTelemetry, settings.Slip.SourceMode);
+            Assert.Equal("QAdvanceFeedback.WheelLock.RawTelemetry.FrontLeft", settings.Lock.SourceFrontLeft);
+            Assert.Equal("QAdvanceFeedback.WheelSlip.RawTelemetry.FrontLeft", settings.Slip.SourceFrontLeft);
 
             // Pre-release Change 2c: threshold moved 60 -> 62 (paired with a flatten range of 2) so the
             // Ideal plateau's own edge still lands exactly on the shared 60 band boundary.
@@ -30,9 +31,11 @@ namespace QAdvanceFeedback.Tests
         }
 
         [Fact]
-        public void Version_defaults_to_one()
+        public void Version_defaults_to_the_current_version()
         {
-            Assert.Equal(1, new QAdvanceFeedbackSettings().Version);
+            // 1.3.1: Version 2 - a file below it is migrated once (MigrateToCurrent).
+            Assert.Equal(2, QAdvanceFeedbackSettings.CurrentVersion);
+            Assert.Equal(QAdvanceFeedbackSettings.CurrentVersion, new QAdvanceFeedbackSettings().Version);
         }
 
         // ---------------------------------------------------------------------------------------

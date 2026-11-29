@@ -49,6 +49,16 @@ namespace QAdvanceFeedback.Core
         /// <summary>See <see cref="LockHasValue"/> - the Slip channel's equivalent.</summary>
         public bool[] SlipHasValue { get; }
 
+        /// <summary>
+        /// 1.3.1: the Raw Telemetry tier for the same frame (wheels and aggregates shaped exactly like this Raw result) -
+        /// null when the engine produced none (no frame yet).
+        /// </summary>
+        public LegacyWheelLockSlipResult Ratio { get; internal set; }
+
+        /// <summary>1.3.1: the game is CONFIRMED to report real wheel speed / RPS (already, or by this session's evidence -
+        /// <see cref="RawCalculator.RatioSupportEvidence"/>), so the ratio, not the fallback, fed the Raw Telemetry tier.</summary>
+        public bool HasRatioData { get; internal set; }
+
         public LegacyWheelLockSlipResult(
             Corners lockWheels, double lockFront, double lockRear, double lockLeft, double lockRight, double lockAll,
             Corners slipWheels, double slipFront, double slipRear, double slipLeft, double slipRight, double slipAll,

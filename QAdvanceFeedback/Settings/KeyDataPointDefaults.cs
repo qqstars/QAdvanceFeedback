@@ -79,6 +79,11 @@ namespace QAdvanceFeedback.Settings
         /// unconfigured custom source reports "no default" and the page shows "---" rather than
         /// borrowing a number measured against a completely different signal.
         /// </summary>
+        /// <summary>1.3.1: "Internal (Raw Telemetry)" on a game with wheel speed / RPS data (a real slip ratio) - Viper-like
+        /// (Lock 15, Slip 10, the lower anchors derived). On any other game that type takes <see cref="LockRaw"/> / <see cref="SlipRaw"/>.</summary>
+        public KeyDataPointDefaultSet LockRatio { get; set; }
+        public KeyDataPointDefaultSet SlipRatio { get; set; }
+
         public KeyDataPointDefaultSet LockCustom { get; set; }
 
         /// <summary>See <see cref="LockCustom"/>.</summary>
@@ -104,6 +109,9 @@ namespace QAdvanceFeedback.Settings
             KeyDataPointSettings.DeriveLowerAnchors(KnownSourceColdStartReference.LockViperSMax, out lockViperS90, out lockViperS75);
             double slipViperS90, slipViperS75;
             KeyDataPointSettings.DeriveLowerAnchors(KnownSourceColdStartReference.SlipViperSMax, out slipViperS90, out slipViperS75);
+            double lockRatioS90, lockRatioS75, slipRatioS90, slipRatioS75;
+            KeyDataPointSettings.DeriveLowerAnchors(KnownSourceColdStartReference.LockRatioSMax, out lockRatioS90, out lockRatioS75);
+            KeyDataPointSettings.DeriveLowerAnchors(KnownSourceColdStartReference.SlipRatioSMax, out slipRatioS90, out slipRatioS75);
 
             return new KeyDataPointDefaults
             {
@@ -123,6 +131,8 @@ namespace QAdvanceFeedback.Settings
                     KnownSourceColdStartReference.LockViperSMax, lockViperS90, lockViperS75),
                 SlipViper = new KeyDataPointDefaultSet(
                     KnownSourceColdStartReference.SlipViperSMax, slipViperS90, slipViperS75),
+                LockRatio = new KeyDataPointDefaultSet(KnownSourceColdStartReference.LockRatioSMax, lockRatioS90, lockRatioS75),
+                SlipRatio = new KeyDataPointDefaultSet(KnownSourceColdStartReference.SlipRatioSMax, slipRatioS90, slipRatioS75),
             };
         }
 
@@ -188,12 +198,19 @@ namespace QAdvanceFeedback.Settings
                 case KnownFeedbackSource.ShakeItMotorsExport: return isLockChannel ? from.LockShakeIt : from.SlipShakeIt;
                 case KnownFeedbackSource.ViperLngWheelSlip: return isLockChannel ? from.LockViper : from.SlipViper;
                 case KnownFeedbackSource.Custom: return isLockChannel ? from.LockCustom : from.SlipCustom;
+                // 1.3.1: per game - a real slip ratio takes the Viper-like set, the fallback takes Raw's.
+                case KnownFeedbackSource.QAdvanceFeedbackRawTelemetry:
+                    return KnownSourceColdStartReference.CurrentGameHasRatioData?.Invoke() == true
+                        ? (isLockChannel ? from.LockRatio : from.SlipRatio)
+                        : (isLockChannel ? from.LockRaw : from.SlipRaw);
                 default: return null;
             }
         }
 
         public KeyDataPointDefaults Clone() => new KeyDataPointDefaults
         {
+            LockRatio = LockRatio?.Clone(),
+            SlipRatio = SlipRatio?.Clone(),
             LockRaw = LockRaw?.Clone(),
             LockShakeIt = LockShakeIt?.Clone(),
             SlipRaw = SlipRaw?.Clone(),

@@ -95,7 +95,6 @@ namespace QAdvanceFeedback.Ui.ViewModels
                 case KeyDataOrigin.EarlierSession: return Strings.Get("Learning.Indicator.Origin.EarlierSession");
                 case KeyDataOrigin.BorrowedSurface: return Strings.Get("Learning.Indicator.Origin.BorrowedSurface");
                 case KeyDataOrigin.BorrowedCar: return Strings.Get("Learning.Indicator.Origin.BorrowedCar");
-                case KeyDataOrigin.BorrowedGame: return Strings.Get("Learning.Indicator.Origin.BorrowedGame");
                 case KeyDataOrigin.FromLock: return Strings.Get("Learning.Indicator.Origin.FromLock");
                 default: return null;
             }

@@ -35,7 +35,19 @@
                   SelectedValue="{Binding Source}" IsEnabled="{Binding SourceEnabled}"/>
       </Grid>
       <TextBlock Text="{Binding FallbackWarning}" Visibility="{Binding ShowFallbackWarning, Converter={StaticResource VisibleWhen}}"
-                 TextWrapping="Wrap" FontWeight="Bold" Foreground="DarkOrange" Margin="0,0,0,6"/>
+                 TextWrapping="Wrap" FontWeight="Bold" Margin="0,0,0,6">
+        <!-- Orange while on a fallback, white once Raw Telemetry reads the game's wheel speed / RPS (1.3.1). -->
+        <TextBlock.Style>
+          <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="White"/>
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding FallbackWarningIsWarning}" Value="True">
+                <Setter Property="Foreground" Value="DarkOrange"/>
+              </DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </TextBlock.Style>
+      </TextBlock>
       <!-- ShakeIt Built-in source state note (NotSetUp / NotSupported - docs\shakeit-source-design.md §4). -->
       <TextBlock Text="{Binding ShakeItNote}" Visibility="{Binding ShowShakeItNote, Converter={StaticResource VisibleWhen}}"
                  TextWrapping="Wrap" FontWeight="Bold" Foreground="#FFCC4400" Margin="0,0,0,6"/>

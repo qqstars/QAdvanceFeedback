@@ -1131,6 +1131,25 @@ namespace QAdvanceFeedback.Core.Normalized
             return _slipCrossingGate.TotalFrames(key) + _slipInternal.SlipGate.TotalFrames(key);
         }
 
+        /// <summary>
+        /// 1.3.1 (owner, 2026-11-29): forgets, in every source-keyed learner of both channels (grip, scale with its evidence
+        /// and latches, Lock anchors), every key of <paramref name="gameId"/> whose source <paramref name="isSource"/> - used
+        /// to delete a game's FALLBACK Raw Telemetry learning once the game is confirmed to report wheel data. Data thread.
+        /// The (game, car)-only physical references carry no source and are kept. Returns the number of keys forgotten.
+        /// </summary>
+        public int ForgetSources(string gameId, Func<string, bool> isSource)
+        {
+            if (isSource == null) return 0;
+            string game = gameId ?? string.Empty;
+            bool Matches(string key) =>
+                ColdStartTierResolver.TryParseKey(key, out string g, out _, out string source, out _)
+                && string.Equals(g, game, StringComparison.Ordinal)
+                && isSource(source);
+            return _lockLearners.RemoveKeys(Matches) + _slipLearners.RemoveKeys(Matches)
+                 + _lockScaleLearner.RemoveKeys(Matches) + _slipScaleLearner.RemoveKeys(Matches)
+                 + _lockAnchors.RemoveKeys(Matches);
+        }
+
         /// <summary>The full per-(game,car) keyed Lock learner store - exposed so the plugin
         /// composition root can Import/Export it through <c>RuntimeStore</c> at Init/every frame,
         /// and so a settings UI/diagnostics readout can query a specific (or the current) key

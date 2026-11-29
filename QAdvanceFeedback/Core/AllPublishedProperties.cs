@@ -119,8 +119,12 @@ namespace QAdvanceFeedback.Core
             // column keeps its position.
             yield return ClutchBiteOutputName;
 
-            // Slip Angle (docs\slip-angle-design.md 9.8) - appended LAST, after Clutch Bite.
+            // Slip Angle (docs\slip-angle-design.md 9.8) - appended after Clutch Bite.
             foreach (string n in SlipAngle.SlipAnglePublishedNames.ProductNames) yield return n;
+
+            // 1.3.1 Raw Telemetry tier - appended LAST, so every earlier name and CSV column keeps its position.
+            foreach (string t in PublishedPropertyNames.Targets) yield return PublishedPropertyNames.RatioLockPrefix + t;
+            foreach (string t in PublishedPropertyNames.Targets) yield return PublishedPropertyNames.RatioSlipPrefix + t;
         }
 
         /// <summary>The Clutch Bite output, 0..100.</summary>

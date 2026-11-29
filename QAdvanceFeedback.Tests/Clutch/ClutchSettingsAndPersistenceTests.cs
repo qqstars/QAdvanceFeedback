@@ -29,7 +29,7 @@ namespace QAdvanceFeedback.Tests.Clutch
             Assert.Equal(ClutchBiteMode.Auto, c.Mode);
             Assert.Equal(50.0, c.BitePoint);
             Assert.Equal(30.0, c.FadedRange);
-            Assert.Equal(2.5, c.Gamma);
+            Assert.Equal(3.0, c.Gamma);
             Assert.Null(c.FallbackAxis);
             Assert.False(c.InvertAxis);
         }
@@ -52,7 +52,7 @@ namespace QAdvanceFeedback.Tests.Clutch
         [InlineData(SettingField.ClutchBiteMode, ClutchBiteMode.Manual)]
         [InlineData(SettingField.ClutchBitePoint, 42.0)]
         [InlineData(SettingField.ClutchFadedRange, 20.0)]
-        [InlineData(SettingField.ClutchGamma, 3.0)]
+        [InlineData(SettingField.ClutchGamma, 4.0)]
         [InlineData(SettingField.ClutchAxis, "JoystickPlugin.Pedals_Z")]
         [InlineData(SettingField.ClutchAxisInvert, true)]
         public void Hub_sets_each_clutch_field_and_raises_it(SettingField field, object value)

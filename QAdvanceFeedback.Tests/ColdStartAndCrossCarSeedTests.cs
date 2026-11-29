@@ -340,10 +340,8 @@ namespace QAdvanceFeedback.Tests
         /// value" gate. This is intentional per this task's own explicit brief; renamed from
         /// "MutationGuard" (it no longer demonstrates a REJECTED mutation - it demonstrates the NEW,
         /// accepted behaviour) and paired with
-        /// <see cref="MutationGuard_a_different_game_still_never_amplifies_a_cold_reading"/>, which
-        /// confirms the OLD gate's safety intent IS still preserved for the higher-risk Tier 2 case
-        /// (a completely different game/title, where native-scale conventions are far less likely to be
-        /// genuinely comparable).
+        /// <see cref="A_different_game_is_never_borrowed_so_a_cold_reading_stays_identity"/>: a completely different
+        /// game is never borrowed from at all (owner, 2026-11-29).
         /// </summary>
         [Fact]
         public void A_same_game_tier3_reference_now_deliberately_amplifies_a_zero_evidence_cold_reading()
@@ -362,25 +360,23 @@ namespace QAdvanceFeedback.Tests
         }
 
         /// <summary>
-        /// THE OLD GATE'S SAFETY INTENT, PRESERVED for the case it actually matters most: a completely
-        /// DIFFERENT GAME (Tier 2) is the highest cross-context risk this feature has to offer - two
-        /// unrelated titles' own native source-scale conventions have no reason to agree at all - so
-        /// Tier 2 KEEPS the old "never amplify" cap (see <see cref="KeyedScaleLearner"/>'s own remarks).
+        /// BORROWING STAYS WITHIN ONE GAME (owner, 2026-11-29): two unrelated titles' native source scales have no
+        /// reason to agree, so another game's learning is never a reference at all - a cold key with only another
+        /// game's data stays at Tier 1 (identity).
         /// </summary>
         [Fact]
-        public void MutationGuard_a_different_game_still_never_amplifies_a_cold_reading()
+        public void A_different_game_is_never_borrowed_so_a_cold_reading_stays_identity()
         {
             var learner = new KeyedScaleLearner();
 
             // Mature CarA's own primary tier with a LOW native ceiling (30), in a DIFFERENT game.
             for (int i = 0; i < 40; i++) learner.ObserveAtPhysicalLimit("SomeOtherGame", "CarA", ShakeIt, 30.0);
 
-            // CarB: brand new, ZERO observations of its own, a DIFFERENT game from CarA -> Tier 2.
+            // CarB: brand new, ZERO observations of its own, a DIFFERENT game from CarA -> nothing to borrow.
             double carBOutput = learner.Rescale(Game, "CarB", ShakeIt, 50.0);
-            Assert.Equal(ColdStartTier.Tier2, learner.ResolveTier(Game, "CarB", ShakeIt));
+            Assert.Equal(ColdStartTier.Tier1, learner.ResolveTier(Game, "CarB", ShakeIt));
 
-            // THE OLD FIX, STILL IN FORCE FOR TIER 2: identity (50.0) - not 50.0 * (80/30) amplified -
-            // the cap still applies exactly as it always did for this cross-context risk profile.
+            // Identity (50.0) - not 50.0 * (80/30) amplified.
             Assert.Equal(50.0, carBOutput, 1);
         }
     }

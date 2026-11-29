@@ -3,7 +3,7 @@
   "DeviceTypeID": "A974E20A-A714-467D-B55A-7DEE2BA3896C",
   "Settings": {
     "LastGameProfiles": {
-      "automobilista2": "bcae9aa5-7c26-421b-a46c-7c021d71067b",
+      "automobilista2": "394a4397-769f-44a0-925a-c5229dc9f716",
       "flightsimulator2020": "00000000-0000-0000-0000-000000000000",
       "il2": "00000000-0000-0000-0000-000000000000",
       "ats": "bbbb7e21-da04-41c4-b3fd-88aff08338ae",
@@ -125,7 +125,7 @@
     "ProfilesCycleMode": 0,
     "CurrentProfileGame": {
       "Family": 1,
-      "CurrentGame": "F12025"
+      "CurrentGame": "Automobilista2"
     },
     "Profiles": [
       {
@@ -184,7 +184,7 @@
               {
                 "ContainerType": "QAdvanceFeedbackWheelSlipContainer",
                 "IsEnabled": true,
-                "Gain": 74.0,
+                "Gain": 74.952380952380878,
                 "SettingsStore": {
                   "Settings": [
                     {
@@ -278,7 +278,7 @@
               {
                 "ContainerType": "QAdvanceFeedbackSlipAngleContainer",
                 "IsEnabled": true,
-                "Gain": 61.000000000000284,
+                "Gain": 60.047619047619591,
                 "Description": "Throttle",
                 "SettingsStore": {
                   "Settings": [
@@ -308,12 +308,12 @@
                 },
                 "Output": {
                   "UseHighFrequency": true,
-                  "HighFrequency": 25,
+                  "HighFrequency": 30,
                   "WhiteNoise": 10,
                   "UseWhiteNoise": false,
                   "FrequencyBasedOnPreFilter": false,
                   "UsePrehemptiveMode": false,
-                  "Frequency": 40,
+                  "Frequency": 50,
                   "OutputType": "ToneOutput"
                 }
               },
@@ -350,12 +350,12 @@
                 },
                 "Output": {
                   "UseHighFrequency": true,
-                  "HighFrequency": 25,
+                  "HighFrequency": 30,
                   "WhiteNoise": 10,
                   "UseWhiteNoise": false,
                   "FrequencyBasedOnPreFilter": false,
                   "UsePrehemptiveMode": false,
-                  "Frequency": 40,
+                  "Frequency": 50,
                   "OutputType": "ToneOutput"
                 }
               },

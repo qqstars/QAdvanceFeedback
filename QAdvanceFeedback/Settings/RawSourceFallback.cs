@@ -48,6 +48,73 @@ namespace QAdvanceFeedback.Settings
         /// the identity has to move with the values.</summary>
         public static string RawIdentity(bool isLockChannel) => isLockChannel ? LockRawIdentity : SlipRawIdentity;
 
+        // ---------------------------------------------------------------- 1.3.1 Raw Telemetry
+
+        private static readonly string LockRawTelemetryIdentity = SourceIdentity.Compute(
+            DefaultWheelSources.RawTelemetryPropertyName(true, MotorsExportPropertyNames.FrontLeft), "Plain",
+            DefaultWheelSources.RawTelemetryPropertyName(true, MotorsExportPropertyNames.FrontRight), "Plain",
+            DefaultWheelSources.RawTelemetryPropertyName(true, MotorsExportPropertyNames.RearLeft), "Plain",
+            DefaultWheelSources.RawTelemetryPropertyName(true, MotorsExportPropertyNames.RearRight), "Plain");
+
+        private static readonly string SlipRawTelemetryIdentity = SourceIdentity.Compute(
+            DefaultWheelSources.RawTelemetryPropertyName(false, MotorsExportPropertyNames.FrontLeft), "Plain",
+            DefaultWheelSources.RawTelemetryPropertyName(false, MotorsExportPropertyNames.FrontRight), "Plain",
+            DefaultWheelSources.RawTelemetryPropertyName(false, MotorsExportPropertyNames.RearLeft), "Plain",
+            DefaultWheelSources.RawTelemetryPropertyName(false, MotorsExportPropertyNames.RearRight), "Plain");
+
+        /// <summary>The Raw Telemetry rows' identity WITHOUT a window marker.</summary>
+        public static string RawTelemetryBaseIdentity(bool isLockChannel) => isLockChannel ? LockRawTelemetryIdentity : SlipRawTelemetryIdentity;
+
+        /// <summary>The Raw Telemetry learning identity for a window (the marker only off the shipped 5-100), with the ratio
+        /// marker when <paramref name="ratio"/> (the game is confirmed to report wheel speed / RPS).</summary>
+        public static string RawTelemetryIdentity(bool isLockChannel, double startPercent, double endPercent, bool ratio = false) =>
+            SourceIdentity.WithRatio(SourceIdentity.WithWindow(RawTelemetryBaseIdentity(isLockChannel), startPercent, endPercent), ratio);
+
+        /// <summary>Whether <paramref name="sourceIdentity"/> is a Raw Telemetry identity learned on the FALLBACK (no ratio
+        /// marker; any window) - what a game's confirmation deletes (owner, 2026-11-29).</summary>
+        public static bool IsFallbackRawTelemetry(string sourceIdentity)
+        {
+            if (string.IsNullOrEmpty(sourceIdentity) || SourceIdentity.HasRatioMarker(sourceIdentity)) return false;
+            string baseIdentity = SourceIdentity.WithoutWindow(sourceIdentity);
+            return string.Equals(baseIdentity, RawTelemetryBaseIdentity(true), System.StringComparison.Ordinal)
+                || string.Equals(baseIdentity, RawTelemetryBaseIdentity(false), System.StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// The Internal type BOTH channels' always-on internal learning uses (owner, 2026-11-28: the two channels borrow
+        /// only across the SAME internal type): the Lock channel's when it is on an Internal type, else the Slip
+        /// channel's, else Raw Telemetry (the shipped default). The settings keep the two in step whenever both are
+        /// Internal, so this is one answer for both.
+        /// </summary>
+        public static SourceMode SharedInternalType(WheelChannelSettings lockChannel, WheelChannelSettings slipChannel)
+        {
+            if (lockChannel != null && WheelChannelSettings.IsInternal(lockChannel.SourceMode)) return lockChannel.SourceMode;
+            if (slipChannel != null && WheelChannelSettings.IsInternal(slipChannel.SourceMode)) return slipChannel.SourceMode;
+            return SourceMode.InternalRawTelemetry;
+        }
+
+        /// <summary>The internal learning identity of one channel for the shared Internal type (see
+        /// <see cref="SharedInternalType"/>) - Raw's for Sensitivity Window, the Raw Telemetry one (with its window) otherwise.</summary>
+        public static string InternalIdentity(WheelChannelSettings lockChannel, WheelChannelSettings slipChannel, bool isLockChannel)
+        {
+            if (SharedInternalType(lockChannel, slipChannel) == SourceMode.Manual) return RawIdentity(isLockChannel);
+            WheelChannelSettings channel = isLockChannel ? lockChannel : slipChannel;
+            return RawTelemetryIdentity(isLockChannel,
+                channel?.RatioStartPercent ?? SourceIdentity.DefaultWindowStartPercent,
+                channel?.RatioEndPercent ?? SourceIdentity.DefaultWindowEndPercent,
+                KnownSourceColdStartReference.CurrentGameIsRatio());
+        }
+
+        /// <summary>Whether the channel's four rows are exactly its Raw Telemetry properties.</summary>
+        public static bool MatchesRawTelemetry(WheelChannelSettings channel, bool isLockChannel)
+        {
+            if (channel == null) return false;
+            return RowIsRaw(channel.SourceFrontLeft, channel.ScriptTypeFrontLeft, DefaultWheelSources.RawTelemetryPropertyName(isLockChannel, MotorsExportPropertyNames.FrontLeft))
+                && RowIsRaw(channel.SourceFrontRight, channel.ScriptTypeFrontRight, DefaultWheelSources.RawTelemetryPropertyName(isLockChannel, MotorsExportPropertyNames.FrontRight))
+                && RowIsRaw(channel.SourceRearLeft, channel.ScriptTypeRearLeft, DefaultWheelSources.RawTelemetryPropertyName(isLockChannel, MotorsExportPropertyNames.RearLeft))
+                && RowIsRaw(channel.SourceRearRight, channel.ScriptTypeRearRight, DefaultWheelSources.RawTelemetryPropertyName(isLockChannel, MotorsExportPropertyNames.RearRight));
+        }
+
         /// <summary>
         /// CUSTOM MATCHING RAW (docs\internal-source-learning-design.md section 3.1, [call]): whether a
         /// channel's four configured rows are exactly this channel's Raw property names, each with the
@@ -76,6 +143,7 @@ namespace QAdvanceFeedback.Settings
         {
             if (string.IsNullOrEmpty(sourceIdentity)) return false;
             if (string.Equals(sourceIdentity, RawIdentity(isLockChannel), System.StringComparison.Ordinal)) return true;
+            if (string.Equals(SourceIdentity.WithoutWindow(sourceIdentity), RawTelemetryBaseIdentity(isLockChannel), System.StringComparison.Ordinal)) return true;
             string baseIdentity = Core.ShakeItEffects.ShakeItAlgorithmFingerprint.BaseIdentity(sourceIdentity);
             if (string.Equals(baseIdentity, Core.ShakeItEffects.ShakeItSourceResolution.ShakeItIdentity(isLockChannel), System.StringComparison.Ordinal))
                 return true;

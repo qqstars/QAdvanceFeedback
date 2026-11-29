@@ -78,7 +78,7 @@ namespace MockHost.Sim
             for (int i = 0; i < 4; i++)
             {
                 WheelState w = s.Wheels[i];
-                double wheelKmh = s.SpeedKmh * w.SpeedPercent / 100.0;
+                double wheelKmh = s.WheelDataReadsZero ? 0.0 : s.SpeedKmh * w.SpeedPercent / 100.0;
                 fb.WheelSpeed[i] = wheelKmh;
                 fb.WheelRPS[i] = wheelKmh / 3.6 / (2.0 * Math.PI * WheelRadiusMetres);
                 fb.WheelSlip[i] = w.Slip;

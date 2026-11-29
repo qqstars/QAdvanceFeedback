@@ -259,6 +259,9 @@ namespace QAdvanceFeedback.Ui.ViewModels
                 ch.SourceRearLeft = draft.SourceRearLeft; ch.ScriptTypeRearLeft = draft.ScriptTypeRearLeft;
                 ch.SourceRearRight = draft.SourceRearRight; ch.ScriptTypeRearRight = draft.ScriptTypeRearRight;
                 ch.ShakeItAlgorithm = draft.ShakeItAlgorithm;
+                // 1.3.1: a Raw Telemetry channel's window is part of its key.
+                ch.RatioStartPercent = draft.RatioStartPercent;
+                ch.RatioEndPercent = draft.RatioEndPercent;
             }
             return ch;
         }

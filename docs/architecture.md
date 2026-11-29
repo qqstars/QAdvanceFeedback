@@ -407,9 +407,13 @@ source is ShakeIt Built-in, on the tab and the panel, synced through five `Setti
   Old-settings values therefore never reach the new fingerprinted key.
 
 **Internal-source learning rule** (`NormalizedWheelLockSlipEngine`, `docs/internal-source-learning-design.md`):
-- Every source learns only under its own key. **Plugin Internal (`PluginInternalSourceIdentity.For(isLock)`,
-  equal to `RawSourceFallback.RawIdentity`) learns every frame**, selected or not: when another source is
-  active, an internal mirror repeats every learning step for the internal key from Layer 3 Raw with its own
+- Every source learns only under its own key. **Plugin Internal learns every frame**, selected or not. Its key is
+  `RawSourceFallback.InternalIdentity(lock, slip, isLock)` (1.3.1): the Raw key for "Internal (Sensitivity
+  Window)", the Raw Telemetry key (with its window) for "Internal (Lock / Slip Raw Telemetry)"; the type is the
+  one both channels share (`RawSourceFallback.SharedInternalType`). `PluginInternalSourceIdentity.For(isLock)`
+  (the Raw key) is only the engine's default before the first frame. When another source is active: when another source is
+  active, an internal mirror repeats every learning step for the internal key from Layer 3 (Raw, or the Raw Telemetry
+  tier) with its own
   crossing gate and at-limit basis. When the internal key is the active one it is fed once.
 - The "configured source went quiet" relative fallback compares against the internal key. The former
   always-fed hidden key `__layer3_raw_fallback__` is retired; `InternalSourceKeyMigration` merges it into
@@ -419,6 +423,12 @@ source is ShakeIt Built-in, on the tab and the panel, synced through five `Setti
 - On a change of a channel's active identity the shared crossing gate, the shared at-limit basis and the
   fallback divergence are cleared, and the previous source's Lock-anchor run is closed under its own
   game/car (not when that previous source is the internal key).
+- **Borrowing never crosses games (owner, 2026-11-29)** - for Lock, Slip, Slip Angle and Clutch.
+  `ColdStartTierResolver` skips every other game's key (Tier 2 is never resolved; an older file's Tier 2 latch is
+  dropped on load), `KeyedGripLearner` no longer seeds a new key from the game-less legacy import, and the
+  "Borrowed from another game" indicator origin is gone. Same game, other car (Tier 3) / other surface (Tier 4) and
+  Slip <- Lock (same game and car) stay. Slip Angle was already same-game only (`SlipAngleBorrowRules`); the Clutch
+  bite learner never borrows.
 - Slip's cross-channel cold-start borrow from Lock pairs only the same source type
   (`CrossChannelSourcePairing`): internal ↔ internal always, ShakeIt ↔ ShakeIt and Viper ↔ Viper by
   type, Custom / mixed none. The pairing inputs are an immutable, Volatile-published snapshot.
@@ -428,6 +438,93 @@ source is ShakeIt Built-in, on the tab and the panel, synced through five `Setti
   cold-start reference. `ApplyCustomColdStart` skips it when `RawSourceFallback.MatchesShippedPreset`
   matches the Raw identity, the canonical ShakeIt identity (fingerprint stripped) or the shipped Viper NCalc
   preset. So a Custom cold-start SMax never reaches the Raw, ShakeIt or Viper key.
+
+### Wheel Lock/Slip "Internal (Raw Telemetry)" source types (1.3.1)
+
+Report: `docs/raw-telemetry-source.md`. "Plugin Internal" is two types now (`Settings\SourceMode.cs`):
+
+- **Internal (Sensitivity Window)** - `SourceMode.Manual`, the former "Internal": the Raw rows
+  (`WheelLock.Raw.*` / `WheelSlip.Raw.*`), the exact ShakeIt port, Lock sensitivity moving ShakeIt's window.
+- **Internal (Lock Raw Telemetry) / Internal (Slip Raw Telemetry)** - `SourceMode.InternalRawTelemetry`, the
+  new default. Rows `WheelLock.RawTelemetry.*` / `WheelSlip.RawTelemetry.*` (18 product names, published
+  after every earlier name).
+
+**The ratio tier** (`RawCalculatorEngine.ComputeRatioTier`, after the Raw result each frame; `result.Ratio`,
+`result.HasRatioData`):
+- ratio r per wheel = wheel speed / ground speed (game reports wheel speed), else |RPS| / speed / the learned
+  RPS cruise average (game reports RPS; the same `GetRpsToSpeedCalibration` average the Raw RPS branch uses).
+  No ratio below 5 km/h, or before the cruise average exists - the wheel reads 0 (not the fallback).
+- Lock % = (1 - r) x 100 while braking (brake >= 2 %, or decelerating when the game has no brake); spin % =
+  (r - 1) x 100 on throttle (throttle >= 2 %, or always when the game has no throttle).
+- output = `MathHelpers.Offset(start, end, %)` x `Offset(0, 20, speed km/h)` x 100: the Start / End % window
+  (`WheelChannelSettings.RatioStartPercent` / `RatioEndPercent`, default 5 / 100, kept 0..199 / 1..200; an
+  unusable pair reads as 5 / 100) and a fade-in over the first 20 km/h.
+- **Fallback:** a wheel without wheel speed / RPS data reads the Raw value of the same frame (Lock sensitivity
+  applies there - the page labels it "Fallback sensitivity").
+- **Confirmation first (owner, 2026-11-29):** until the game is CONFIRMED to report real wheel data, EVERY wheel
+  reads the fallback; the ratios are only evidence (`RatioSupportEvidence`). A game is confirmed by 3 s
+  (cumulative, frames capped at 0.25 s) at 20 km/h or more with at least two wheels whose ratio is 0.7 - 1.3. The
+  capability flag alone never confirms: zeros (an FH6 capture showed all-zero wheel arrays), a wrong unit or garbage
+  are never believable, and an RPS game with zero RPS never learns a cruise ratio. Confirmation is one way: a game
+  stays confirmed (`RawCalculatorEngine.RatioConfirmed`, from the saved map) - the pits, a menu or a replay never
+  send it back. `result.HasRatioData` = confirmed.
+- The channel's pedal thresholds (Trigger threshold) gate the Normalized / Projected output as for every other
+  source; the RawTelemetry property itself is gated only by the 2 % pedal check above.
+
+**Identity / learning.** The rows give their own identity; a non-default window appends
+`SourceIdentity.WindowMarker` (`#win=s-e`) - `KeyDataPanelModel.Identity(ch, isLock)` /
+`RawSourceFallback.RawTelemetryIdentity`. Classification (`KnownSourceColdStartReference.Classify`,
+`KeyDataPointSettings.ClassifyExact`) strips the markers: `KnownFeedbackSource.QAdvanceFeedbackRawTelemetry`.
+Cross-channel borrowing pairs only the same Internal type (the mirror learns under the shared type's key).
+
+**The isFallback flag (owner, 2026-11-29).** A Raw Telemetry key learned on a CONFIRMED game carries
+`SourceIdentity.RatioMarker` (`#ratio`, after any window marker; `WithRatio` / `HasRatioMarker`); an unmarked one
+was learned on the fallback. The marker is added wherever the identity is formed - `KeyDataPanelModel.Identity`
+(Raw Telemetry, or a Custom channel whose rows are exactly the Raw Telemetry rows) and
+`RawSourceFallback.InternalIdentity` - from `KnownSourceColdStartReference.CurrentGameIsRatio()`. So:
+- the two never share a key, and every borrowing rule (same source identity) only ever pairs the same flag;
+- the cold-start reference follows the KEY's flag (`TryGetSMax`): marked -> Lock 15 / Slip 10, unmarked -> Raw's
+  66 / 64 - not the current game;
+- an older Raw Telemetry key (written before the flag) reads as the fallback, which is what it was;
+- on confirmation the plugin (`NoteRatioSupport` -> `ForgetFallbackRawTelemetry`) deletes every UNMARKED Raw
+  Telemetry key of that game (any car, track, surface, window; `RawSourceFallback.IsFallbackRawTelemetry`) from
+  the grip, scale (evidence, cold reference, latches) and Lock-anchor learners
+  (`NormalizedWheelLockSlipEngine.ForgetSources`, `RemoveKeys`) and saves the learners at once, so the parameters
+  file loses them too. The windows in use are named first (`SourceKeys.ToKey`), so their hashed keys are
+  recognised even when not driven this session. From then on the game learns only marked keys. (A marker was
+  chosen over a separate stored field because the stored source part is hashed: an older key cannot be inspected
+  for a flag, but it can be recognised as unmarked.)
+
+**Per-game reference / defaults.** The plugin records the games CONFIRMED to report wheel data
+(`RuntimeDocument.RatioConfirmedByGame`, saved in the parameters file; copy-on-write map, written once per game, never
+cleared). It replaces the first 1.3.1 build's `RatioSupportByGame`, which trusted the capability flag and is not read,
+so every game is confirmed again by evidence once. `KnownSourceColdStartReference.CurrentGameHasRatioData` (the
+running game, else the last one at the menu) picks the marker and the manual defaults: confirmed -> the
+`LockRatio` / `SlipRatio` defaults (SMax 15 / 10, S90 / S75 derived); otherwise the `LockRaw` / `SlipRaw` defaults.
+
+**Sync.** `SettingsHub.SwitchSource` keeps Lock and Slip on the same Internal type whenever BOTH are Internal
+(a channel on ShakeIt / Viper / Custom is never touched); `Set` broadcasts the partner's source-mode field when it
+followed; the page raises `SourcesViewModel.PartnerSourceSynced` so the other tab refreshes.
+
+**Migration** (`QAdvanceFeedbackSettings.MigrateToCurrent`, config `Version` 2, run once in `Init`): a channel
+on Internal with the shipped Raw rows moves to Raw Telemetry (it relearns under the new key); a Curve preset
+still equal to the pre-1.3.1 shipped one gets its Max point 95. Edited rows, other types and edited curves stay.
+
+**Curve.** `ProjectorSettings.CurveEndInput` = 95: the Lock and Slip Curve presets reach 100 output at 95 input
+(was 100 / 100).
+
+**UI.** Trigger threshold section (`TriggerThresholdViewModel`): Start / End % editors (`ShowRatioWindow`,
+Raw Telemetry only; Start must be below End, a refused edit shows `RatioError`); a window edit raises
+`WindowChanged`, which re-keys the key data and the curve. The combo lists the new type first
+(`Tag="InternalRawTelemetry"`); the ShakeIt panels list it first too (`ShakeItSourceOptions`).
+- **Status line** (`FallbackWarningViewModel.Evaluate`, one rule for the tab's Sources section and the
+  WheelLock / WheelSlip ShakeIt panels): on Raw Telemetry it is always shown - ORANGE "using the fallback" until
+  the current game is confirmed to report wheel speed / RPS, WHITE "reads the slip ratio" once it is (plus the old
+  estimate warning appended while orange on a speed/RPM-estimate game). Sensitivity Window keeps the old orange
+  estimate warning; ShakeIt / Viper / Custom show nothing. The colour is a `DataTrigger` on `IsWarning` /
+  `FallbackWarningIsWarning`; the answer comes from the optional host capability `IRatioSupportHost`
+  (`QAdvanceFeedback.CurrentGameReportsWheelData`, the same per-game map as the defaults); both surfaces refresh it
+  once a second while shown.
 
 ### Wheel Lock/Slip Projector: how it works and why
 
@@ -1494,7 +1591,7 @@ several surfaces in one stage.
   - the type name is frozen; the display name is "Slip Angle" (R37: no QAdvanceFeedback prefix on
     effect names);
   - category QAdvanceFeedback, ONE placement;
-  - default gain 75%, the same as Lock/Slip (R38); tone 40 Hz low, 25 Hz high, no noise;
+  - default gain 60% (owner, 2026-11-29; was 75% like Lock/Slip, R38); tone 50 Hz low, 30 Hz high, no noise;
   - it plays the data-thread `SlipAngle.Projected.All` and returns 0 once that frame is older than
     500 ms (`SlipAngleEffectOutput`).
 
@@ -1541,7 +1638,7 @@ pre-extraction code in `QAdvanceFeedback.Tests\Frozen\`. Those copies are delibe
 |---|---|---|---|---|
 | `Core\Normalized\CrossingGate` + `CrossingGateParameters` (`TeachingWeightMode`: Fixed / MultiplyConfidence) | `SlipCrossingGate`, `LockCrossingGate` (now thin named wrappers with the shipped parameters; their call sites, settings and tests are unchanged) | `.Slip` / `.Lock` shipped sets | `.SlipAngle` (45° ceiling, 0.5° rise, no collapse test, no saturated-wheel guard) | `CrossingGateEquivalenceTests`: 200 seeds × 3000 frames per wrapper (spikes, NaN/zero dt, saturated wheels, back-to-back crossings, hold edges) plus exact-threshold boundary streams, against `FrozenSlipCrossingGate` / `FrozenLockCrossingGate` |
 | `Core\Normalized\CorroboratedLevelEstimator` + `CorroborationParameters` | `GripLearner`'s adaptive-peak state and `ApplyEvidenceWeightedObservation` (persisted hit-field JSON names unchanged) | `CorroborationParameters.GripLearnerDefaults` (8 g, 3 g, 0.30 / 0.15, floor 0.05, cooldown 3 / 40, base 0.10) | Max estimator in degrees (cap 45, jump 15, floor 0.2°, level floor 0.5°) | `CorroboratedLevelEstimatorEquivalenceTests`: 200 seeds × 5000 values at the defaults, non-default caps, confidence schedules, and `GripLearner` public state, against `FrozenGripLearnerCorroboration` |
-| `Core\Normalized\ColdStartTierResolver` | `KeyedScaleLearner`'s borrowing-tier scan | `KeyedScaleLearner.ResolveTier` | `KeyedSlipAngleLearner` (target folded into the source segment) | `ColdStartTierResolverEquivalenceTests`: 300 seeds × 600 operations, the shipped learner and the bare resolver, against `FrozenColdStartTierResolution` |
+| `Core\Normalized\ColdStartTierResolver` | `KeyedScaleLearner`'s borrowing-tier scan | `KeyedScaleLearner.ResolveTier` | `KeyedSlipAngleLearner` (target folded into the source segment) | `ColdStartTierResolverEquivalenceTests`: 300 seeds × 600 operations, the shipped learner and the bare resolver, against `FrozenColdStartTierResolution` run over the queried game's keys only (same game only since 2026-11-29; the oracle itself is untouched) |
 | `Core\Normalized\ImpactGuard` + `ImpactGuardParameters` | new | not wired (`ImpactGuardParameters.Disabled` exists, so turning it on later is a one-parameter decision) | `.SlipAngle` (8 g, 3 g jump, 5 retro frames, 1.5 s, 0.3 g yaw) | `ImpactGuardTests`. No frozen copy exists because there was no earlier code |
 
 Every pre-existing Lock/Slip, `GripLearner` and `KeyedScaleLearner` test passes unedited. The Phase 3
@@ -1691,7 +1788,7 @@ produce the same numbers from the same inputs.
 | `CrossingGate.cs` | **Shared core (Slip Angle work):** the parameterised crossing gate (`CrossingGateParameters` `.Lock` / `.Slip` / `.SlipAngle`, `TeachingWeightMode`). Window opening is proven bit-identical to the pre-extraction gates; the taught basis deliberately differs since 2026-11-19 (walk-back stays inside the rise, no live fallback, `LearnCeiling` 95 for Lock/Slip) - see `docs\slip-smax-crossing-gate-design.md` §10. |
 | `SlipCrossingGate.cs` / `LockCrossingGate.cs` | Thin named wrappers over `CrossingGate`; their public constants are authoritative (`CrossingGateParameters.LockShipped` / `SlipShipped` are built from them) - still two classes so either side can be disabled alone (`docs\slip-smax-crossing-gate-design.md`). |
 | `CorroboratedLevelEstimator.cs` | **Shared core (Slip Angle work):** the evidence-weighted, corroborated level estimator (`CorroborationParameters`, `GripLearnerDefaults`) extracted from `GripLearner`; used in g by Lock/Slip and in degrees by the Slip Angle Max. |
-| `ColdStartTierResolver.cs` / `ColdStartTier.cs` | **Shared core (Slip Angle work):** the borrowing-tier resolver extracted from `KeyedScaleLearner` (Tier 4 other surface / 3 other car / 2 other game / 1 none), and the tier enum + `ColdStartTierFloors`. |
+| `ColdStartTierResolver.cs` / `ColdStartTier.cs` | **Shared core (Slip Angle work):** the borrowing-tier resolver extracted from `KeyedScaleLearner` (Tier 4 other surface / 3 other car / 1 none; same game only since 2026-11-29 - Tier 2 "other game" is no longer resolved), and the tier enum + `ColdStartTierFloors`. |
 | `ImpactGuard.cs` | **Shared core (Slip Angle work, new):** crash/contact protection (plausibility cap, jump detector with retro invalidation and a timed exclusion, yaw-consistency residual); on for Slip Angle, not wired for Lock/Slip (`ImpactGuardParameters.Disabled`). |
 | `GripLearner.cs` / `KeyedGripLearner.cs` / `GripLearnerKeyMigration.cs` | The car-relative learned-peak reference, keyed per game+car+source(+surface), with migration for older persisted key shapes. |
 | `KeyedScaleLearner.cs` | Per-source scale calibration, anchored to a shared physical reference; Slip's cross-channel borrow goes through a resolver (`SetCrossChannelLockIdentityResolver`). |
@@ -1761,8 +1858,8 @@ produce the same numbers from the same inputs.
 
 | File | Purpose |
 |---|---|
-| `NativeEffects.cs` | The native effect list and per-effect defaults (gain 75% for Lock/Slip/Slip Angle, 100% otherwise). |
-| `ToneDefaults.cs` | Starting tone values per effect (Slip Angle 40 / 25 Hz). |
+| `NativeEffects.cs` | The native effect list and per-effect defaults (gain 75% for Lock/Slip, 60% for Slip Angle, 100% otherwise). |
+| `ToneDefaults.cs` | Starting tone values per effect (Slip Angle 50 / 30 Hz). |
 | `EffectRouting.cs` | WheelLock/WheelSlip routing (Mono / FrontRear / LeftRight / Corners). |
 | `FrameSnapshot.cs` / `SlipAngleEffectOutput.cs` | The data-thread frame snapshot with its 500 ms staleness rule; what the Slip Angle effect plays. |
 | `GraphPoint.cs` | A graph canvas point. |
@@ -1879,7 +1976,7 @@ Version bump.
 | File | Purpose |
 |---|---|
 | `QAdvanceFeedbackWheelChannelContainers.cs` / `QAdvanceProjectionFilter.cs` | WheelLock/WheelSlip effects (own routing) and their pass-through filter with the read-only graph. |
-| `QAdvanceFeedbackSlipAngleContainer.cs` | The Slip Angle effect (frozen type name, display "Slip Angle", one placement, gain 75%). |
+| `QAdvanceFeedbackSlipAngleContainer.cs` | The Slip Angle effect (frozen type name, display "Slip Angle", one placement, gain 60%). |
 | `QAdvanceFeedbackGForceContainers.cs` / `QAdvanceFeedbackClutchBiteContainer.cs` | G-Force pad-pair effects; Clutch Bite effect. |
 | `PluginPageHost.cs` | The running plugin as the settings page sees it (`IPluginSettingsPageHost`): forwards to the plugin's own members (source blocking, Viper document, learned display rules, manual gate, Apply, ShakeIt import, health, version) and owns the SimHub picker / script editor / evaluator. |
 | `QAdvanceFeedbackEffect.cs` / `ShakeItEffectSupport.cs` / `ShakeItBuiltInTap.cs` / `PluginPanelHost.cs` | One effect output; shared helpers; SimHub's own lock/slip tap (heartbeat, game support, hidden containers configured from the algorithm snapshot, mute emulation); the live plugin as the panels see it (implements `IShakeItSourceStateHost`). |

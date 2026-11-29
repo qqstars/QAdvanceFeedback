@@ -165,6 +165,11 @@ namespace QAdvanceFeedback
 
         public void SaveSurfaceSupport(Dictionary<string, bool> data) => _cache.SaveSurfaceSupport(data);
 
+        /// <summary>1.3.1: the games confirmed to report wheel speed / RPS - see <see cref="RuntimeDocument.RatioConfirmedByGame"/>.</summary>
+        public void LoadRatioSupport(out Dictionary<string, bool> data) => _cache.LoadRatioSupport(out data);
+
+        public void SaveRatioSupport(Dictionary<string, bool> data) => _cache.SaveRatioSupport(data);
+
         /// <summary>Version 4 (docs\cold-start-and-timing-fix-report.md) - see
         /// <see cref="Core.Normalized.NormalizedWheelLockSlipEngine.LockPhysicalReference"/>.</summary>
         public void LoadLockPhysicalReference(out Dictionary<string, GripLearnerState> data) => _cache.LoadLockPhysicalReference(out data);
@@ -596,6 +601,7 @@ namespace QAdvanceFeedback
             document.LockScaleLearners ??= new Dictionary<string, ScaleLearnerState>();
             document.SlipScaleLearners ??= new Dictionary<string, ScaleLearnerState>();
             document.SurfaceSupportByGame ??= new Dictionary<string, bool>();
+            document.RatioConfirmedByGame ??= new Dictionary<string, bool>();
             document.LockPhysicalReference ??= new Dictionary<string, GripLearnerState>();
             document.SlipPhysicalReference ??= new Dictionary<string, GripLearnerState>();
             document.LockScaleCrossCarSeed ??= new Dictionary<string, ScaleLearnerState>();

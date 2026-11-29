@@ -406,6 +406,10 @@ namespace QAdvanceFeedback.Settings
         {
             if (string.IsNullOrWhiteSpace(sourceIdentity)) return KnownFeedbackSource.Unknown;
 
+            // 1.3.1: the shipped Raw Telemetry rows, with or without a window marker (defaults are per source TYPE).
+            if (string.Equals(SourceIdentity.WithoutWindow(sourceIdentity), RawSourceFallback.RawTelemetryBaseIdentity(isLockChannel), StringComparison.OrdinalIgnoreCase))
+                return KnownFeedbackSource.QAdvanceFeedbackRawTelemetry;
+
             // A ShakeIt Built-in key carries the channel's ShakeIt algorithm fingerprint
             // (docs\shakeit-source-design.md §6). Shipped defaults are per source TYPE, so a fingerprinted
             // ShakeIt identity classifies as ShakeIt - for the engine and the panel alike. Only the ShakeIt

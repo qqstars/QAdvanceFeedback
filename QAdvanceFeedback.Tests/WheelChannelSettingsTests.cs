@@ -18,10 +18,15 @@ namespace QAdvanceFeedback.Tests
             // configuration and its own per-car calibration to mature).
             WheelChannelSettings s = WheelChannelSettings.CreateLockDefaults();
 
-            Assert.Equal(SourceMode.Manual, s.SourceMode);
+            // 1.3.1: the shipped type is "Internal (Lock Raw Telemetry)" - this channel's own RawTelemetry
+            // properties; "Internal (Sensitivity Window)" (Manual) keeps the Raw ones in its archive.
+            Assert.Equal(SourceMode.InternalRawTelemetry, s.SourceMode);
+            Assert.Equal("QAdvanceFeedback.WheelLock.RawTelemetry.FrontLeft", s.SourceFrontLeft);
+            Assert.Equal("QAdvanceFeedback.WheelLock.RawTelemetry.FrontRight", s.SourceFrontRight);
+            Assert.Equal("QAdvanceFeedback.WheelLock.RawTelemetry.RearLeft", s.SourceRearLeft);
+            Assert.Equal("QAdvanceFeedback.WheelLock.RawTelemetry.RearRight", s.SourceRearRight);
+            s.SwitchSourceMode(SourceMode.Manual, isLockChannel: true);
             Assert.Equal("QAdvanceFeedback.WheelLock.Raw.FrontLeft", s.SourceFrontLeft);
-            Assert.Equal("QAdvanceFeedback.WheelLock.Raw.FrontRight", s.SourceFrontRight);
-            Assert.Equal("QAdvanceFeedback.WheelLock.Raw.RearLeft", s.SourceRearLeft);
             Assert.Equal("QAdvanceFeedback.WheelLock.Raw.RearRight", s.SourceRearRight);
 
             Assert.Equal(ScriptType.Plain, s.ScriptTypeFrontLeft);
@@ -35,7 +40,10 @@ namespace QAdvanceFeedback.Tests
         {
             WheelChannelSettings s = WheelChannelSettings.CreateSlipDefaults();
 
-            Assert.Equal(SourceMode.Manual, s.SourceMode);
+            Assert.Equal(SourceMode.InternalRawTelemetry, s.SourceMode);   // 1.3.1
+            Assert.Equal("QAdvanceFeedback.WheelSlip.RawTelemetry.FrontLeft", s.SourceFrontLeft);
+            Assert.Equal("QAdvanceFeedback.WheelSlip.RawTelemetry.RearRight", s.SourceRearRight);
+            s.SwitchSourceMode(SourceMode.Manual, isLockChannel: false);
             Assert.Equal("QAdvanceFeedback.WheelSlip.Raw.FrontLeft", s.SourceFrontLeft);
             Assert.Equal("QAdvanceFeedback.WheelSlip.Raw.RearRight", s.SourceRearRight);
         }
@@ -66,7 +74,7 @@ namespace QAdvanceFeedback.Tests
             WheelChannelSettings s = WheelChannelSettings.CreateLockDefaults();
 
             Assert.Equal(20.0, s.Projector.StartInput, 6);
-            Assert.Equal(100.0, s.Projector.EndInput, 6);
+            Assert.Equal(95.0, s.Projector.EndInput, 6);   // 1.3.1: Max point 100/100 -> 95/100
             Assert.Equal(30.0, s.Projector.SlightlyInput, 6);
             Assert.Equal(10.0, s.Projector.SlightlyOutput, 6);
             // Pre-release Change 2c: thresholds moved 60 -> 62 and 80 -> 78 (paired with flatten ranges
@@ -100,7 +108,7 @@ namespace QAdvanceFeedback.Tests
             // much harder than using Raw" on WheelSlip. WheelLock's own Critical output is unchanged
             // (stays 60) - only Slip's max-grip output moves.
             Assert.Equal(20.0, s.Projector.StartInput, 6);
-            Assert.Equal(100.0, s.Projector.EndInput, 6);
+            Assert.Equal(95.0, s.Projector.EndInput, 6);   // 1.3.1: Max point 100/100 -> 95/100
             Assert.Equal(30.0, s.Projector.SlightlyInput, 6);
             Assert.Equal(10.0, s.Projector.SlightlyOutput, 6);
             Assert.Equal(62.0, s.Projector.ModerateInput, 6);
@@ -172,8 +180,8 @@ namespace QAdvanceFeedback.Tests
 
             // FLIPPED (docs\relative-fallback-and-raw-default-report.md) - see this class's other tests'
             // own remarks for the evidence.
-            Assert.Equal(SourceMode.Manual, lockDefaults.SourceMode);
-            Assert.Equal(SourceMode.Manual, slipDefaults.SourceMode);
+            Assert.Equal(SourceMode.InternalRawTelemetry, lockDefaults.SourceMode);   // 1.3.1
+            Assert.Equal(SourceMode.InternalRawTelemetry, slipDefaults.SourceMode);
 
             Assert.Equal(20.0, lockDefaults.BrakeThresholdPercent, 6);
             // 100.0 - the owner's own explicit, deliberate instruction ("by default, set the break

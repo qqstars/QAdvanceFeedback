@@ -23,6 +23,11 @@ namespace QAdvanceFeedback.Tests
     /// surfaced own keys, lockToCache true and false (the write-once cache and its re-scan path),
     /// repeated queries on the same key, and Reset mid-stream. Sample-count ties are frequent by
     /// construction, so the lexicographic tie-break is exercised constantly.
+    /// <para/>
+    /// SAME GAME ONLY (owner, 2026-11-29): borrowing never crosses games any more, so the live resolver must equal the
+    /// frozen one run over the QUERIED GAME'S keys alone - each game gets its own frozen store (same insertion order) and
+    /// the frozen oracle itself stays untouched.
+    /// </para>
     /// </summary>
     public class ColdStartTierResolverEquivalenceTests
     {
@@ -35,31 +40,44 @@ namespace QAdvanceFeedback.Tests
         private static readonly string[] Surfaces = { "", "Dry", "Wet", "Gravel" };
         private static readonly string[] QuerySurfaces = { null, "", "Dry", "Wet", "Gravel", "Snow" };
 
+        /// <summary>One game's frozen oracle: its own store (that game's keys only), resolver and cache record.</summary>
+        private sealed class FrozenGame
+        {
+            public readonly Dictionary<string, OnlineDistributionLearner> Store = new Dictionary<string, OnlineDistributionLearner>(StringComparer.Ordinal);
+            public readonly FrozenColdStartTierResolution Frozen;
+            public readonly HashSet<string> Cached = new HashSet<string>(StringComparer.Ordinal);
+
+            public FrozenGame() { Frozen = new FrozenColdStartTierResolution(Store); }
+        }
+
         private sealed class Pair
         {
             public KeyedScaleLearner Live = new KeyedScaleLearner();
-            public Dictionary<string, OnlineDistributionLearner> FrozenStore = new Dictionary<string, OnlineDistributionLearner>(StringComparer.Ordinal);
-            public FrozenColdStartTierResolution Frozen;
-            public HashSet<string> FrozenCached = new HashSet<string>(StringComparer.Ordinal);
+            private readonly Dictionary<string, FrozenGame> _games = new Dictionary<string, FrozenGame>(StringComparer.Ordinal);
 
-            public Pair() { Frozen = new FrozenColdStartTierResolution(FrozenStore); }
+            /// <summary>The frozen oracle of <paramref name="game"/> (null is the empty game, as in MakeKey).</summary>
+            public FrozenGame For(string game)
+            {
+                game = game ?? string.Empty;
+                if (!_games.TryGetValue(game, out FrozenGame f)) _games[game] = f = new FrozenGame();
+                return f;
+            }
 
             public void Reset()
             {
                 Live.Reset();
-                FrozenStore.Clear();
-                Frozen = new FrozenColdStartTierResolution(FrozenStore);
-                FrozenCached.Clear();
+                _games.Clear();
             }
 
             // Mirrors KeyedScaleLearner.GetOrCreate (verbatim semantics: same key, same insertion point).
             public OnlineDistributionLearner GetOrCreate(string g, string c, string s, string surf)
             {
                 string key = KeyedGripLearner.MakeKey(g, c, s, surf);
-                if (!FrozenStore.TryGetValue(key, out OnlineDistributionLearner learner))
+                Dictionary<string, OnlineDistributionLearner> store = For(g).Store;
+                if (!store.TryGetValue(key, out OnlineDistributionLearner learner))
                 {
                     learner = new OnlineDistributionLearner();
-                    FrozenStore[key] = learner;
+                    store[key] = learner;
                 }
                 return learner;
             }
@@ -127,7 +145,7 @@ namespace QAdvanceFeedback.Tests
                     {
                         string g = PickQueryId(r, Games), c = PickQueryId(r, Cars), s = PickQueryId(r, Sources), surf = Pick(r, QuerySurfaces);
                         ColdStartTier live = p.Live.ResolveTier(g, c, s, surf);
-                        ColdStartTier frozen = p.Frozen.ResolveTier(g, c, s, surf);
+                        ColdStartTier frozen = p.For(g).Frozen.ResolveTier(g, c, s, surf);
                         Assert.Equal(frozen, live);
                         tiersSeen.Add(live);
                         resolveTierCalls++;
@@ -143,17 +161,18 @@ namespace QAdvanceFeedback.Tests
                         bool lockToCache = r.Next(2) == 0;
                         string surfArg = surf ?? string.Empty; // both live call sites pass currentSurfaceBucket ?? ""
                         string cacheKey = ownKey + "|surf#" + surfArg;
-                        bool frozenWasCached = p.FrozenCached.Contains(cacheKey);
+                        FrozenGame game = p.For(g);
+                        bool frozenWasCached = game.Cached.Contains(cacheKey);
 
                         // What a fresh, uncached scan of the frozen code borrows right now.
-                        var fresh = new FrozenColdStartTierResolution(p.FrozenStore);
+                        var fresh = new FrozenColdStartTierResolution(game.Store);
                         fresh.ResolveReference(g, c, s, surfArg, ownKey, lockToCache: true, out _);
                         string freshKey = fresh.TryGetCachedReferenceKey(ownKey, surfArg);
 
                         ColdStartTier liveTier = p.Live.ResolveReference(g, c, s, surfArg, ownKey, lockToCache, out double liveCeiling, out string liveKey);
-                        ColdStartTier frozenTier = p.Frozen.ResolveReference(g, c, s, surfArg, ownKey, lockToCache, out double frozenCeiling);
-                        if (lockToCache) p.FrozenCached.Add(cacheKey);
-                        string expectedKey = frozenWasCached ? p.Frozen.TryGetCachedReferenceKey(ownKey, surfArg) : freshKey;
+                        ColdStartTier frozenTier = game.Frozen.ResolveReference(g, c, s, surfArg, ownKey, lockToCache, out double frozenCeiling);
+                        if (lockToCache) game.Cached.Add(cacheKey);
+                        string expectedKey = frozenWasCached ? game.Frozen.TryGetCachedReferenceKey(ownKey, surfArg) : freshKey;
 
                         Assert.Equal(frozenTier, liveTier);
                         Assert.Equal(BitConverter.DoubleToInt64Bits(frozenCeiling), BitConverter.DoubleToInt64Bits(liveCeiling));
@@ -170,8 +189,9 @@ namespace QAdvanceFeedback.Tests
                 }
             }
 
-            // The stream must actually have exercised what it claims to.
-            Assert.Equal(4, tiersSeen.Count);
+            // The stream must actually have exercised what it claims to - every tier but Tier 2, which needs another game.
+            Assert.Equal(3, tiersSeen.Count);
+            Assert.DoesNotContain(ColdStartTier.Tier2, tiersSeen);
             Assert.True(resolveTierCalls > 10000, $"resolveTier calls {resolveTierCalls}");
             Assert.True(resolveReferenceCalls > 10000, $"resolveReference calls {resolveReferenceCalls}");
             Assert.True(nonTier1 > 1000, $"non-Tier1 {nonTier1}");
@@ -211,7 +231,11 @@ namespace QAdvanceFeedback.Tests
                     string surf = Pick(r, QuerySurfaces) ?? string.Empty;
                     string ownKey = KeyedGripLearner.MakeKey(g, c, s);
 
-                    var frozen = new FrozenColdStartTierResolution(store);
+                    // Same game only: the frozen scan over the queried game's keys (insertion order kept).
+                    var sameGame = new Dictionary<string, OnlineDistributionLearner>(StringComparer.Ordinal);
+                    foreach (KeyValuePair<string, OnlineDistributionLearner> kv in store)
+                        if (kv.Key.StartsWith((g ?? string.Empty) + "|#|", StringComparison.Ordinal)) sameGame[kv.Key] = kv.Value;
+                    var frozen = new FrozenColdStartTierResolution(sameGame);
                     ColdStartTier expected = frozen.ResolveReference(g, c, s, surf, ownKey, lockToCache: true, out double expectedCeiling);
                     ColdStartTier actual = resolver.Resolve(g, c, s, surf, ownKey, HasEvidence, store.Keys, TryGetReference,
                         out string borrowedKey, out double ceiling);

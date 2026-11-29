@@ -16,10 +16,12 @@ namespace QAdvanceFeedback.Tests
         private static string SimulatedGetName(string name) => "QAdvanceFeedback." + name;
 
         [Fact]
-        public void Product_names_total_exactly_66_and_are_all_distinct()
+        public void Product_names_total_exactly_84_and_are_all_distinct()
         {
             string[] names = AllPublishedProperties.ProductNames().ToArray();
-            Assert.Equal(66, names.Length);   // 63 + 3 Slip Angle (docs\slip-angle-design.md 9.8)
+            // 63 + 3 Slip Angle (docs\slip-angle-design.md 9.8) + 18 Raw Telemetry (1.3.1: WheelLock / WheelSlip
+            // .RawTelemetry. x 9 - the "Internal (Lock / Slip Raw Telemetry)" source types read them).
+            Assert.Equal(84, names.Length);
             Assert.Equal(names.Length, names.Distinct().Count());
         }
 
@@ -40,11 +42,11 @@ namespace QAdvanceFeedback.Tests
         }
 
         [Fact]
-        public void Diagnostics_off_publishes_only_the_66_product_names()
+        public void Diagnostics_off_publishes_only_the_84_product_names()
         {
             string[] names = AllPublishedProperties.AllNames(diagnosticsEnabled: false).ToArray();
 
-            Assert.Equal(66, names.Length);   // 63 + 3 Slip Angle (docs\slip-angle-design.md 9.8)
+            Assert.Equal(84, names.Length);   // 63 + 3 Slip Angle + 18 Raw Telemetry (1.3.1)
             foreach (string name in names) Assert.DoesNotContain("Diag.", name);
         }
 
@@ -272,8 +274,8 @@ namespace QAdvanceFeedback.Tests
             // The default published set (the 62 product names) must be completely unaffected by this
             // task - re-asserted here, alongside the new names' absence, as the single most direct
             // "default set unchanged" check this task's own brief asks for.
-            Assert.Equal(66, AllPublishedProperties.ProductNames().Count());
-            Assert.Equal(66, names.Length);   // 63 + 3 Slip Angle (docs\slip-angle-design.md 9.8)
+            Assert.Equal(84, AllPublishedProperties.ProductNames().Count());
+            Assert.Equal(84, names.Length);   // 63 + 3 Slip Angle + 18 Raw Telemetry (1.3.1)
         }
     }
 }

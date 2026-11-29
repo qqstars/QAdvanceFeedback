@@ -10,7 +10,7 @@ QUICK START
    Tick "Show in the left side menu".
 3. Add the QAdvanceFeedback effects to your ShakeIt profile - OPTION 1 below
    (RECOMMENDED).
-4. You're done. This plugin's default "Plugin Internal" source needs nothing else
+4. You're done. This plugin's default "Internal (Lock / Slip Raw Telemetry)" source needs nothing else
    configured in SimHub - Wheel Lock/Slip, G-Force and Clutch Bite all work
    immediately.
 
@@ -129,7 +129,7 @@ ALTERNATE B) IMPORT THE PROPERTY-BASED PROFILES - 8-CHANNEL HAPTIC PAD (e.g.
 ALTERNATE C) ADVANCED: driving Wheel Lock/Slip from ShakeIt's own calculation
 --------------------------------------------------------------------
 
-By default this plugin computes Wheel Lock/Slip itself ("Plugin Internal" source).
+By default this plugin computes Wheel Lock/Slip itself ("Internal (Lock / Slip Raw Telemetry)" source).
 Only follow this section if you specifically want Wheel Lock/Slip driven by SimHub's
 own ShakeIt legacy-iRacing calculation instead.
 
@@ -162,7 +162,7 @@ QAdvanceFeedback - 设置指南（简体中文）
 2. 启动 SimHub，进入"添加/移除插件"，启用"QAdvanceFeedback"。
    勾选"在左侧主菜单中显示"。
 3. 把 QAdvanceFeedback 效果添加到你的 ShakeIt 配置文件中——见下文方案一（推荐）。
-4. 完成。本插件默认的"插件内置"数据源无需在 SimHub 中做任何其他配置——车轮抱死/
+4. 完成。本插件默认的"Internal (Lock / Slip Raw Telemetry)"数据源无需在 SimHub 中做任何其他配置——车轮抱死/
    打滑、G 力与离合器结合点都会立即生效。
 
 本指南末尾的"备选方案"（导入随附的、基于已发布属性的配置文件，以及改由 ShakeIt
@@ -268,7 +268,7 @@ QAdvanceFeedback 会在 ShakeIt 中注册自己的效果。像添加任何内置
 备选 C）进阶：改由 ShakeIt 自身的算法驱动车轮抱死/打滑
 --------------------------------------------------------------------
 
-本插件默认会自行计算车轮抱死/打滑（"插件内置"数据源）。只有当你明确希望改由
+本插件默认会自行计算车轮抱死/打滑（"Internal (Lock / Slip Raw Telemetry)"数据源）。只有当你明确希望改由
 SimHub 自身的 ShakeIt 传统 iRacing 算法来驱动车轮抱死/打滑时，才需要本节。
 
 1. 在当前 ShakeIt 配置文件中添加一个 QAdvanceFeedback 效果（方案一）。我们的任一

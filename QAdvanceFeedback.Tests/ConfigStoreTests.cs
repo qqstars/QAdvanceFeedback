@@ -36,8 +36,8 @@ namespace QAdvanceFeedback.Tests
 
             // Global default is now Manual/Raw (docs\relative-fallback-and-raw-default-report.md -
             // FLIPPED from the earlier ShakeIt Plugin Output Properties default).
-            Assert.Equal("QAdvanceFeedback.WheelLock.Raw.FrontLeft", loaded.Lock.SourceFrontLeft);
-            Assert.Equal("QAdvanceFeedback.WheelSlip.Raw.FrontLeft", loaded.Slip.SourceFrontLeft);
+            Assert.Equal("QAdvanceFeedback.WheelLock.RawTelemetry.FrontLeft", loaded.Lock.SourceFrontLeft);   // 1.3.1 default
+            Assert.Equal("QAdvanceFeedback.WheelSlip.RawTelemetry.FrontLeft", loaded.Slip.SourceFrontLeft);
             // Pre-release Change 2c: threshold moved 60 -> 62 (paired with a flatten range of 2) so the
             // Ideal plateau's own edge still lands exactly on the shared 60 band boundary.
             Assert.Equal(62.0, loaded.Lock.Projector.ModerateInput, 6);
@@ -79,7 +79,7 @@ namespace QAdvanceFeedback.Tests
             var warnings = 0;
             QAdvanceFeedbackSettings loaded = ConfigStore.Load(_path, _ => warnings++);
 
-            Assert.Equal("QAdvanceFeedback.WheelLock.Raw.FrontLeft", loaded.Lock.SourceFrontLeft);
+            Assert.Equal("QAdvanceFeedback.WheelLock.RawTelemetry.FrontLeft", loaded.Lock.SourceFrontLeft);   // 1.3.1 default
             Assert.True(warnings > 0);
 
             // HEALTH REGISTRY (resilience-hardening task) - the caller's logWarning delegate is a
@@ -94,7 +94,7 @@ namespace QAdvanceFeedback.Tests
             File.WriteAllText(_path, "{\r\n  \"Version\": 1,\r\n  \"Lock\": { \"SourceFrontLeft\": \"Cal");
 
             QAdvanceFeedbackSettings loaded = ConfigStore.Load(_path);
-            Assert.Equal("QAdvanceFeedback.WheelLock.Raw.FrontLeft", loaded.Lock.SourceFrontLeft);
+            Assert.Equal("QAdvanceFeedback.WheelLock.RawTelemetry.FrontLeft", loaded.Lock.SourceFrontLeft);   // 1.3.1 default
         }
 
         [Fact]
@@ -252,7 +252,7 @@ namespace QAdvanceFeedback.Tests
         public void A_missing_legacy_config_file_still_degrades_to_defaults_without_throwing()
         {
             QAdvanceFeedbackSettings loaded = ConfigStore.Load(_path, legacyPath: _legacyPath);
-            Assert.Equal("QAdvanceFeedback.WheelLock.Raw.FrontLeft", loaded.Lock.SourceFrontLeft);
+            Assert.Equal("QAdvanceFeedback.WheelLock.RawTelemetry.FrontLeft", loaded.Lock.SourceFrontLeft);   // 1.3.1 default
         }
 
         // ---------------------------------------------------------------------------------------

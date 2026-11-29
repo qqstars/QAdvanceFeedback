@@ -77,7 +77,7 @@ namespace QAdvanceFeedback.Tests.Ui.Page
             Sources(isLock).Mode = SourceMode.Viper;
 
             Assert.True(Page.IsDirty);
-            Assert.Equal(SourceMode.Manual, Ch(Host.Settings, isLock).SourceMode);   // live untouched until Apply
+            Assert.Equal(SourceMode.InternalRawTelemetry, Ch(Host.Settings, isLock).SourceMode);   // live untouched until Apply
             Page.ApplyCommand.Execute(null);
             Assert.Equal(SourceMode.Viper, Ch(Host.Settings, isLock).SourceMode);
             Assert.Equal(ScriptType.NCalc, Ch(Host.Settings, isLock).ScriptTypeFrontLeft);
@@ -179,7 +179,7 @@ namespace QAdvanceFeedback.Tests.Ui.Page
             // As the old page: only a TEXT change (TextChanged) moved a preset to Custom.
             SourcesViewModel s = Sources(true);
             s.Rows[2].CycleScriptTypeCommand.Execute(null);
-            Assert.Equal(SourceMode.Manual, s.Mode);
+            Assert.Equal(SourceMode.InternalRawTelemetry, s.Mode);   // 1.3.1 default type
             Assert.Equal(ScriptType.JavaScript, Draft.Lock.ScriptTypeRearLeft);
         }
 
@@ -555,6 +555,7 @@ namespace QAdvanceFeedback.Tests.Ui.Page
         [Fact]
         public void The_fallback_warning_follows_the_applied_source_and_the_branch_nativeness()
         {
+            Host.Settings.Lock.SwitchSourceMode(SourceMode.Manual, true);   // the Sensitivity Window rule (1.3.1)
             Host.CurrentLockNativeness = QAdvanceFeedback.Core.SourceNativeness.Fallback;
             Tab(true).Activate();
             Assert.True(Sources(true).FallbackWarning.ShowWarning);
@@ -569,6 +570,7 @@ namespace QAdvanceFeedback.Tests.Ui.Page
         }
 
         private readonly ManualTicker _ticker = new ManualTicker();
+        internal ManualTicker Ticker => _ticker;
 
         [Fact]
         public void The_fallback_warning_ticks_only_while_shown()

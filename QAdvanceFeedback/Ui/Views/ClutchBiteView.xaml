@@ -150,7 +150,7 @@
           <Grid Style="{StaticResource RowGrid}">
             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="Label"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <TextBlock Text="{v:Loc Clutch.Gamma.Label}" Style="{StaticResource RowLabel}"/>
-            <c:NumericEditor Grid.Column="1" Value="{Binding Gamma, TargetNullValue=2.5}" Width="120" HorizontalAlignment="Left" Margin="0"
+            <c:NumericEditor Grid.Column="1" Value="{Binding Gamma, TargetNullValue=3.0}" Width="120" HorizontalAlignment="Left" Margin="0"
                              Minimum="1" Maximum="6" Interval="0.1" StringFormat="0.0"/>
           </Grid>
         </StackPanel>

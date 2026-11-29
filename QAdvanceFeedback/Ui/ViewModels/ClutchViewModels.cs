@@ -242,7 +242,7 @@ namespace QAdvanceFeedback.Ui.ViewModels
 
         private ClutchApplyDirection _apply;
         private ClutchBiteMode _mode;
-        private double _bitePoint = 50, _fadedRange = 30, _gamma = 2.5;
+        private double _bitePoint = 50, _fadedRange = 30, _gamma = 3.0;
         private string _fallbackAxis;
         private bool _invertAxis, _available;
         private IReadOnlyList<Choice<string>> _axisChoices = new Choice<string>[0];

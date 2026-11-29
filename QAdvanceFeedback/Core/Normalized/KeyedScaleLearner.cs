@@ -1311,6 +1311,8 @@ namespace QAdvanceFeedback.Core.Normalized
             foreach (ScaleTierLatch latch in latches)
             {
                 if (latch == null || latch.Tier < (int)ColdStartTier.Tier1 || latch.Tier > (int)ColdStartTier.Tier4) continue;
+                // A latch on another game (an older file) is dropped: borrowing stays within one game (owner, 2026-11-29).
+                if (latch.Tier == (int)ColdStartTier.Tier2) continue;
                 string cacheKey = key + "|surf#" + (latch.Surface ?? string.Empty);
                 var tier = (ColdStartTier)latch.Tier;
                 _resolvedTierCache[cacheKey] = tier;
@@ -1714,6 +1716,39 @@ namespace QAdvanceFeedback.Core.Normalized
             _evidenceDirty.Clear();
             _evidenceSnapshots.Clear();
             _evidenceRestored.Clear();
+        }
+
+        /// <summary>
+        /// Forgets every key <paramref name="matches"/> - its evidence, cold reference, snapshot and borrowing latches
+        /// (1.3.1: a game's fallback Raw Telemetry learning, once the game is confirmed to report wheel data). A latch is
+        /// matched on the key it belongs to (the part before "|surf#"). The number of learned keys forgotten.
+        /// </summary>
+        public int RemoveKeys(Func<string, bool> matches)
+        {
+            if (matches == null) return 0;
+            var forgotten = new HashSet<string>(StringComparer.Ordinal);
+            void Collect<T>(Dictionary<string, T> store) { foreach (string k in store.Keys) if (matches(k)) forgotten.Add(k); }
+            Collect(_physicalAnchor);
+            Collect(_generalDistribution);
+            Collect(_coldCeiling);
+            Collect(_evidenceSnapshots);
+
+            Func<string, bool> latchMatches = k =>
+            {
+                int cut = k.IndexOf("|surf#", StringComparison.Ordinal);
+                return matches(cut < 0 ? k : k.Substring(0, cut));
+            };
+            KeyedGripLearner.RemoveMatching(_physicalAnchor, matches);
+            KeyedGripLearner.RemoveMatching(_generalDistribution, matches);
+            KeyedGripLearner.RemoveMatching(_coldCeiling, matches);
+            KeyedGripLearner.RemoveMatching(_hotDispersion, matches);
+            KeyedGripLearner.RemoveMatching(_evidenceSnapshots, matches);
+            KeyedGripLearner.RemoveMatching(_resolvedTierCache, latchMatches);
+            KeyedGripLearner.RemoveMatching(_resolvedReferenceKeyCache, latchMatches);
+            KeyedGripLearner.RemoveMatching(_resolvedReferenceCeilingCache, latchMatches);
+            _evidenceDirty.RemoveWhere(k => matches(k));
+            _evidenceRestored.RemoveWhere(k => matches(k));
+            return forgotten.Count;
         }
 
         /// <summary>VESTIGIAL as of v1.0.7 (see this class's own "TIERED COLD-START REFERENCE SYSTEM"

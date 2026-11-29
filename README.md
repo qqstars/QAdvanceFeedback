@@ -96,7 +96,8 @@ It learns each car's own window, in degrees, from your driving:
   only) - never guessed.
 - Jumps, landings and impacts never teach it anything.
 - Until a car's peak is confirmed (three consistent crossings), it uses a window borrowed from the same
-  car on another surface, another car, or another game, or failing that the shipped 5 / 8 / 10°.
+  car on another surface or another car in the same game, or failing that the shipped 5 / 8 / 10°. Learning is
+  never borrowed from another game.
 
 **Where the angle comes from.** It uses the game's own per-tyre slip angle when the game publishes one.
 Otherwise it estimates the rear-axle angle from the car's body motion, and an **orange warning** on the
@@ -276,8 +277,9 @@ without downforce behave as before. The bands are saved in the runtime file (`Sl
 has a small LED showing how far it has been learned: red only when nothing is learned (0%), orange below 25%,
 yellow 25-50%, azure 50-75%, blue 75-100%, green fully learned. Hover it for the exact confidence ("Learning - 63%
 confident"). Only while a car has no real data of its own at all does it borrow - from this car on another surface,
-another car, another game, or (Slip) from Wheel Lock: the left half red, the right half the colour of how far that
-borrowing can be trusted (50 / 30 / 10 / 30%), and the tooltip says where it came from. From its first real data on,
+another car in the same game, or (Slip) from Wheel Lock: the left half red, the right half the colour of how far that
+borrowing can be trusted (50 / 30 / 30%), and the tooltip says where it came from. Nothing is ever borrowed from
+another game (Lock, Slip, Slip Angle and Clutch alike). From its first real data on,
 including learning reloaded after a SimHub restart, it is its own learning carrying on: one colour, its own confidence. It sits left of the box on the settings page and right of it in the ShakeIt panels, and
 disappears (taking no space) under Manual. G-Force has no indicator: its learning is a 2-minute window with nothing to
 mature. The evidence behind SMax is saved in the runtime file, so a restart continues learning - and the LED - where
@@ -344,7 +346,7 @@ import.
 |---|---|---|---|
 | **Wheel Lock** | One channel, Front/Rear, Left/Right or per wheel | 40 Hz / 20 Hz | 75 % |
 | **Wheel Slip** | One channel, Front/Rear, Left/Right or per wheel | 45 Hz / 25 Hz | 75 % |
-| **Slip Angle** | One channel = `SlipAngle.Projected.All` | 40 Hz / 25 Hz | 75 % |
+| **Slip Angle** | One channel = `SlipAngle.Projected.All` | 50 Hz / 30 Hz | 60 % |
 | **G-Force BottomFront** | Left / Right = `GForce.Bottom.FrontLeft/FrontRight` | 100 Hz / 60 Hz | 100 % |
 | **G-Force BottomRear** | Left / Right = `GForce.Bottom.RearLeft/RearRight` | 100 Hz / 70 Hz | 100 % |
 | **G-Force BackLow** | Left / Right = `GForce.Back.LowLeft/LowRight` | 100 Hz / 70 Hz | 100 % |
@@ -451,7 +453,7 @@ once):
   point the learning moves from.
 - **Faded range** (default 30): the output reaches 0 at bite ± range, always keeping 5 points clear at
   each end of the pedal. For example, bite 75 / range 30 gives 45 → 75 → 95.
-- **S-curve gamma** (default 2.5): a slow start, a steep middle and a gentle top near the bite. 1 is a
+- **S-curve gamma** (default 3.0): a slow start, a steep middle and a gentle top near the bite. 1 is a
   straight line.
 - **Fallback clutch axis:** used when the game gives no clutch, and always by the Test Effect. Any SimHub
   controller axis, with an **Invert** option. ShakeIt's device settings hold only output devices, so the
@@ -588,6 +590,24 @@ SimHub's values.
 
 ### Wheel Lock and Wheel Slip
 
+- **Which Internal source? (1.3.1)** The plugin's own source comes in two types:
+  - **Internal (Lock Raw Telemetry) / Internal (Slip Raw Telemetry)** - the default. In a game that reports wheel
+    speed or wheel rotation (RPS), it measures how much slower (lock) or faster (spin) each wheel turns than the
+    car, and maps that onto the **Start / End %** window in the Trigger threshold section (default 5 % - 100 %).
+    In a game without that data it falls back to the Sensitivity Window calculation, and **Fallback sensitivity**
+    applies. The line above the Source dropdown (tab and ShakeIt panel) tells you which: **orange** while on the
+    fallback, **white** once the game is confirmed to report wheel speed / RPS.
+  - **Every game starts on the fallback.** It is confirmed only by real data: about 3 seconds of driving at 20 km/h
+    or more with the wheels turning at the car's speed. A game that only claims wheel data and sends zeros (or
+    nonsense) is never confirmed. Once confirmed, a game stays confirmed for good.
+  - **Fallback and wheel-data learning never mix.** What a game learned on the fallback is kept apart (its own
+    keys, reference SMax 66 / 64); the moment the game is confirmed, that fallback learning is deleted - from memory
+    and from the parameters file - and the game learns again on the real slip ratio (reference SMax 15 / 10),
+    borrowing only from other wheel-data learning of the same game.
+  - **Internal (Sensitivity Window)** - the former "Internal": ShakeIt's own calculation, where **Lock
+    sensitivity** moves the lock window (0: 90-100 %, 25: 70-100 %, 50: 50-80 %, 75: 27.5-47.5 %, 100: 5-15 %).
+  - While both channels are on an Internal type, switching one switches the other too, so they keep learning on
+    the same scale. Each type, and each Start / End window, learns separately.
 - Want the vibration to kick in later? **Raise the trigger threshold.**
 - Want one axle to matter more than the other? **Adjust the wheel combination weights** — the
   front/rear axle weighting in particular is worth tuning to your car and your own preference.
@@ -606,6 +626,8 @@ SimHub's values.
   [Driving Wheel Lock/Slip from ShakeIt's own calculation](#driving-wheel-lockslip-from-shakeits-own-calculation).
 - **Every source learns under its own key**, and Plugin Internal always learns, even while another source
   is selected. Switching sources never mixes their learning.
+- The Lock and Slip **Curve** presets reach full output at **95** (1.3.1; was 100), so a wheel just past your
+  learned Max Grip already shakes fully.
 
 #### Key Data Points (1.0.7.0)
 
@@ -678,8 +700,8 @@ sampled every 5 across the range and the points joined.
 - **Surface line** (tab and ShakeIt panel, under the key data heading): the surface whose learning key is in use -
   Tarmac, Gravel / dirt or Snow / ice - and where it came from (the game's own surface field, SimHub's grass/gravel
   flag, or none reported), with "changing, NN%" while the output fades to a new surface. While that surface has no
-  confirmed window, a second line says what it starts from (this car on another surface, another car, another
-  game, or the shipped 5 / 8 / 10°). It explains why the key data and the learning LEDs move when the surface
+  confirmed window, a second line says what it starts from (this car on another surface, another car, or the
+  shipped 5 / 8 / 10°). It explains why the key data and the learning LEDs move when the surface
   changes.
 - **Trigger by** decides which pedal opens the output: Brake, Throttle, or Brake or throttle (the
   default; brake ≥ 5% or throttle ≥ 10%). With neither pedal pressed it stays silent, but it keeps

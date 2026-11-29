@@ -90,13 +90,15 @@ namespace QAdvanceFeedback.Tests
             Assert.Equal(SourceMode.ShakeIt, s.Lock.SourceMode);
             Assert.Equal(expected.SourceFrontLeft, s.Lock.SourceFrontLeft);
             Assert.Equal(expected.SourceRearRight, s.Lock.SourceRearRight);
-            Assert.Equal(SourceMode.Manual, s.Slip.SourceMode);
+            // 1.3.1: Slip stays on its default - leaving the Internal types never syncs the other channel.
+            Assert.Equal(SourceMode.InternalRawTelemetry, s.Slip.SourceMode);
         }
 
         [Fact]
         public void SourceMode_round_trip_restores_the_drivers_raw_text()
         {
             var hub = NewHub(out var s);
+            s.Slip.SwitchSourceMode(SourceMode.Manual, isLockChannel: false);   // 1.3.1: the default is Raw Telemetry
             s.Slip.SourceFrontLeft = "MyPlugin.SlipFL";
             hub.Set(SettingField.SlipSourceMode, SourceMode.ShakeIt, SettingsOrigin.ShakeItPanel);
             hub.Set(SettingField.SlipSourceMode, SourceMode.Manual, SettingsOrigin.ShakeItPanel);

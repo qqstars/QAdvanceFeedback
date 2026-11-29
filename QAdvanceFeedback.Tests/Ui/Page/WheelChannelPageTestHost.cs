@@ -13,8 +13,10 @@ namespace QAdvanceFeedback.Tests.Ui.Page
     /// <summary>A plugin stand-in for the Wheel Lock / Wheel Slip tab view models: <see cref="FakeSettingsPageHost"/>'s
     /// real settings and real hub, plus <see cref="IWheelChannelPageHost"/> and <see cref="IShakeItSourceStateHost"/>
     /// with the plugin's own blocked rules (QAdvanceFeedback.cs ShakeItSourceBlocked / ViperSourceBlocked).</summary>
-    public sealed class WheelChannelPageTestHost : ISettingsPageHost, IWheelChannelPageHost, IShakeItSourceStateHost
+    public sealed class WheelChannelPageTestHost : ISettingsPageHost, IWheelChannelPageHost, IShakeItSourceStateHost, IRatioSupportHost
     {
+        /// <summary>1.3.1: the current game reported wheel speed / RPS (the Raw Telemetry status line).</summary>
+        public bool CurrentGameHasRatioData { get; set; }
         public WheelChannelPageTestHost(QAdvanceFeedbackSettings settings = null)
         {
             Settings = settings ?? QAdvanceFeedbackSettings.CreateDefault();

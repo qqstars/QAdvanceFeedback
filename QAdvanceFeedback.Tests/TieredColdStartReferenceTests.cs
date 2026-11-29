@@ -44,12 +44,14 @@ namespace QAdvanceFeedback.Tests
         }
 
         [Fact]
-        public void Tier2_resolves_for_the_same_source_in_a_different_game()
+        public void A_different_game_is_never_borrowed_from()
         {
+            // Owner, 2026-11-29: borrowing stays within one game - Tier 2 is never resolved any more.
             var learner = new KeyedScaleLearner();
             for (int i = 0; i < 40; i++) learner.ObserveAtPhysicalLimit(GameA, "CarA", ShakeIt, 60.0);
 
-            Assert.Equal(ColdStartTier.Tier2, learner.ResolveTier(GameB, "CarB", ShakeIt));
+            Assert.Equal(ColdStartTier.Tier1, learner.ResolveTier(GameB, "CarB", ShakeIt));
+            Assert.Equal(ColdStartTier.Tier3, learner.ResolveTier(GameA, "CarB", ShakeIt));
         }
 
         [Fact]

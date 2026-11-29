@@ -79,7 +79,8 @@ namespace QAdvanceFeedback.Core.ShakeItEffects
         }
 
         public static double DefaultGainPercent(NativeEffect e) =>
-            e == NativeEffect.WheelLock || e == NativeEffect.WheelSlip || e == NativeEffect.SlipAngle ? 75.0 : 100.0;
+            e == NativeEffect.SlipAngle ? 60.0
+            : e == NativeEffect.WheelLock || e == NativeEffect.WheelSlip ? 75.0 : 100.0;
 
         public static NativeEffect For(GForcePad pad)
         {

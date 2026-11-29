@@ -25,7 +25,7 @@ namespace QAdvanceFeedback.Core.Clutch
 
         public static double ClampBite(double bite) => ClampMath.Clamp(Finite(bite, 50.0), MinBite, MaxBite);
         public static double ClampRange(double range) => ClampMath.Clamp(Finite(range, 30.0), MinRange, MaxRange);
-        public static double ClampGamma(double gamma) => ClampMath.Clamp(Finite(gamma, 2.5), MinGamma, MaxGamma);
+        public static double ClampGamma(double gamma) => ClampMath.Clamp(Finite(gamma, 3.0), MinGamma, MaxGamma);
 
         /// <summary>Start and end of the output (where it is 0), after the deadzones.</summary>
         public static (double Lo, double Hi) Edges(double bite, double range)

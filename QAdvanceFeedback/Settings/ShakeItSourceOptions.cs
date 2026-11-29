@@ -17,7 +17,8 @@ namespace QAdvanceFeedback.Settings
         /// <param name="shakeItSetUp">The channel's ShakeIt source state is not NotSetUp.</param>
         public static IReadOnlyList<SourceMode> For(bool viperAvailable, bool customConfigured, SourceMode current, bool shakeItSetUp)
         {
-            var list = new List<SourceMode> { SourceMode.Manual };
+            // 1.3.1: both Internal types, the new default first.
+            var list = new List<SourceMode> { SourceMode.InternalRawTelemetry, SourceMode.Manual };
             if (shakeItSetUp || current == SourceMode.ShakeIt) list.Add(SourceMode.ShakeIt);
             if (viperAvailable || current == SourceMode.Viper) list.Add(SourceMode.Viper);
             if (customConfigured || current == SourceMode.Custom) list.Add(SourceMode.Custom);

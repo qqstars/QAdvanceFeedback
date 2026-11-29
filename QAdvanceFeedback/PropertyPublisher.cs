@@ -54,6 +54,9 @@ namespace QAdvanceFeedback
             // per-wheel telemetry substitution - see docs\telemetry-integrity-report.md).
             AttachTierNullable(plugin, PublishedPropertyNames.LockPrefix, _lockRaw, _lockRawHasValue);
             AttachTierNullable(plugin, PublishedPropertyNames.SlipPrefix, _slipRaw, _slipRawHasValue);
+            // 1.3.1: the Raw Telemetry tier the "Internal (Lock / Slip Raw Telemetry)" source type reads.
+            AttachTierNullable(plugin, PublishedPropertyNames.RatioLockPrefix, _lockRatio, _lockRatioHasValue);
+            AttachTierNullable(plugin, PublishedPropertyNames.RatioSlipPrefix, _slipRatio, _slipRatioHasValue);
             AttachTier(plugin, AllPublishedProperties.NormalizedLockPrefix, _lockNormalized);
             AttachTier(plugin, AllPublishedProperties.NormalizedSlipPrefix, _slipNormalized);
             AttachTier(plugin, AllPublishedProperties.ProjectedLockPrefix, _lockProjected);

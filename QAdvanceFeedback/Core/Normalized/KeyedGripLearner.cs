@@ -191,7 +191,8 @@ namespace QAdvanceFeedback.Core.Normalized
                 && legacySourceless.Samples > 0)
                 return legacySourceless;
 
-            return _learners.TryGetValue(LegacyImportKey, out GripLearner legacy) && legacy.Samples > 0 ? legacy : null;
+            // The game-less legacy import is not offered any more: borrowing stays within one game (owner, 2026-11-29).
+            return null;
         }
 
         private GripLearner GetOrCreate(string gameId, string carId, string sourceIdentity, string surfaceBucket)
@@ -218,10 +219,7 @@ namespace QAdvanceFeedback.Core.Normalized
             {
                 learner.Load(legacySourceless.LearnedPeakG, legacySourceless.Samples);
             }
-            else if (_learners.TryGetValue(LegacyImportKey, out GripLearner legacy) && legacy.Samples > 0)
-            {
-                learner.Load(legacy.LearnedPeakG, legacy.Samples);
-            }
+            // (No more seeding from the game-less legacy import: borrowing stays within one game - owner, 2026-11-29.)
 
             _learners[key] = learner;
             return learner;
@@ -231,6 +229,21 @@ namespace QAdvanceFeedback.Core.Normalized
         /// everything"), NOT on an ordinary game/car/source switch (each key is already isolated, so a
         /// switch needs no clearing at all - that is the entire point of this class).</summary>
         public void Reset() => _learners.Clear();
+
+        /// <summary>Forgets every key <paramref name="matches"/> (1.3.1: a game's fallback Raw Telemetry learning, once the
+        /// game is confirmed to report wheel data); the number of keys forgotten.</summary>
+        public int RemoveKeys(Func<string, bool> matches) => matches == null ? 0 : RemoveMatching(_learners, matches);
+
+        /// <summary>Removes every entry of <paramref name="store"/> whose key <paramref name="matches"/>; the number removed.</summary>
+        internal static int RemoveMatching<T>(Dictionary<string, T> store, Func<string, bool> matches)
+        {
+            List<string> doomed = null;
+            foreach (string key in store.Keys)
+                if (matches(key)) (doomed ?? (doomed = new List<string>())).Add(key);
+            if (doomed == null) return 0;
+            foreach (string key in doomed) store.Remove(key);
+            return doomed.Count;
+        }
 
         /// <summary>Snapshots every key with at least <see cref="GripLearner.MinPersistSamples"/>
         /// qualifying observations - the legacy-import pseudo-key is included like any other (it is a

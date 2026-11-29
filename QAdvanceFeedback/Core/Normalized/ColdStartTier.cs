@@ -12,7 +12,8 @@ namespace QAdvanceFeedback.Core.Normalized
     /// tier where "the cold state before any local evidence must be identity" (the old, project-wide
     /// hard rule) still applies - see <see cref="KeyedScaleLearner"/>'s own remarks for why it is
     /// DELIBERATELY relaxed for the other three.</item>
-    /// <item><see cref="Tier2"/> - same source, a DIFFERENT game.</item>
+    /// <item><see cref="Tier2"/> - same source, a DIFFERENT game. NO LONGER RESOLVED (owner, 2026-11-29: borrowing
+    /// stays within one game); kept for older files' latches (dropped on load) and the floor table.</item>
     /// <item><see cref="Tier3"/> - same source AND same game, a DIFFERENT car.</item>
     /// <item><see cref="Tier4"/> - same source, same game AND same car, a DIFFERENT surface.</item>
     /// </list>

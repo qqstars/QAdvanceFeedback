@@ -249,6 +249,21 @@ namespace QAdvanceFeedback.Core.Runtime
 
         private static readonly Dictionary<string, bool> EmptySurfaceSupport = new Dictionary<string, bool>();
 
+        /// <summary>1.3.1: the games confirmed to report wheel speed / RPS (see <see cref="RuntimeDocument.RatioConfirmedByGame"/>).</summary>
+        public void LoadRatioSupport(out Dictionary<string, bool> data)
+        {
+            lock (_gate) { data = new Dictionary<string, bool>(_document.RatioConfirmedByGame ?? EmptySurfaceSupport, StringComparer.Ordinal); }
+        }
+
+        public void SaveRatioSupport(Dictionary<string, bool> data)
+        {
+            lock (_gate)
+            {
+                _document.RatioConfirmedByGame = new Dictionary<string, bool>(data ?? EmptySurfaceSupport, StringComparer.Ordinal);
+                MarkSection(nameof(RuntimeDocument.RatioConfirmedByGame));
+            }
+        }
+
         /// <summary>Version 4 (docs\cold-start-and-timing-fix-report.md): the shared, (game,car)-only
         /// physical-limit detector - see <c>NormalizedWheelLockSlipEngine.LockPhysicalReference</c>. Same
         /// in-memory-only convention as <see cref="LoadLockLearners"/>/<see cref="SaveLockLearners"/>.</summary>
@@ -477,6 +492,7 @@ namespace QAdvanceFeedback.Core.Runtime
         }
 
         private static readonly Dictionary<string, double> EmptyMap = new Dictionary<string, double>();
+        private static readonly Dictionary<string, bool> EmptyMapBool = new Dictionary<string, bool>();
 
         private static readonly Dictionary<string, RawCalculator.Calibration.CalibrationData> EmptySlipLockCalibration
             = new Dictionary<string, RawCalculator.Calibration.CalibrationData>();
@@ -533,6 +549,7 @@ namespace QAdvanceFeedback.Core.Runtime
             LockScaleLearners = CloneScaleLearners(source.LockScaleLearners),
             SlipScaleLearners = CloneScaleLearners(source.SlipScaleLearners),
             SurfaceSupportByGame = new Dictionary<string, bool>(source.SurfaceSupportByGame, StringComparer.Ordinal),
+            RatioConfirmedByGame = new Dictionary<string, bool>(source.RatioConfirmedByGame ?? EmptyMapBool, StringComparer.Ordinal),
             LockPhysicalReference = CloneLearners(source.LockPhysicalReference),
             SlipPhysicalReference = CloneLearners(source.SlipPhysicalReference),
             LockScaleCrossCarSeed = CloneScaleLearners(source.LockScaleCrossCarSeed),

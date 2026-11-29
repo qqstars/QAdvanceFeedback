@@ -70,6 +70,15 @@ English. Kept in `MockHost.Settings.json`.
 - **Reported by the simulated game:** which per-wheel readings SimHub's capabilities say the game supports
   (wheel speed, RPS, slip, ground speed, yaw rate). Without them the plugin's own lock/slip calculation sees
   "unknown".
+  - **Raw Telemetry check (1.3.1):** every game starts on the "Internal (Raw Telemetry)" fallback. Tick **Wheel
+    speed** or **Wheel rotation (RPS)** and drive 3 s at 20 km/h or more with the wheels near 100 % to CONFIRM the
+    game; it then reads the ratio tier for good (confirmation is one way and saved per game - use another **Game
+    name** to see the fallback again). With RPS only, the RPS cruise ratio is learned first (a few seconds at a
+    steady speed). **Wheel speed / RPS read 0 (flags still set)** simulates a game that claims wheel data and sends
+    zeros: it is never confirmed. The bold line under the boxes is the plugin's own answer for the current game:
+    confirmed (keys marked `#ratio`, reference SMax Lock 15 / Slip 10) or not yet (fallback, 66 / 64). The Wheel
+    Lock / Wheel Slip tabs show the same answer as the orange (fallback) / white (confirmed) status line above the
+    Source dropdown, and the key data's SMax follows: on confirmation the fallback learning of that game is deleted.
 - **Extra SimHub properties:** any property by its full name, with a number, true/false or text value.
   - **Add this game's slip-angle source properties** adds the current game's slip-angle, longitudinal and
     surface properties from `QAdvanceFeedback.SlipAngleSource.json`.

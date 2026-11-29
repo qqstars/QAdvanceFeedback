@@ -74,7 +74,7 @@ namespace QAdvanceFeedback.Tests
             settings.RestoreDefaults();
 
             Assert.DoesNotContain("vandalised", settings.Lock.SourceFrontLeft ?? string.Empty);
-            Assert.Equal(SourceMode.Manual, settings.Lock.SourceMode);
+            Assert.Equal(SourceMode.InternalRawTelemetry, settings.Lock.SourceMode);   // 1.3.1 default
         }
 
         [Fact]

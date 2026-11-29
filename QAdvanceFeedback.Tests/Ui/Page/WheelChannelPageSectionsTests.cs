@@ -50,8 +50,9 @@ namespace QAdvanceFeedback.Tests.Ui.Page
             Assert.Equal(Strings.Get("Sources.Threshold.SlipThrottle"), s.ThrottleLabel);
             Assert.Equal(Strings.Get("Sources.Threshold.Slip.Note"), s.Note);
             Assert.Equal(Strings.Get("Sources.Threshold.Slip.Note"), s.BrakeTooltip);
-            Assert.Equal(Strings.Get("Sources.Threshold.LockSensibility"), l.SensibilityLabel);
-            Assert.Equal(Strings.Get("Sources.Threshold.LockSensibility.Note"), l.SensibilityNote);
+            // 1.3.1: on the default "Internal (Lock Raw Telemetry)" the sensitivity is the fallback.
+            Assert.Equal(Strings.Get("Sources.Threshold.LockSensibility.Fallback"), l.SensibilityLabel);
+            Assert.Equal(Strings.Get("Sources.Threshold.LockSensibility.FallbackNote"), l.SensibilityNote);
         }
 
         [Fact]

@@ -85,6 +85,7 @@ namespace QAdvanceFeedback.Ui.ViewModels
         private string _status = string.Empty;
         private bool _showFallbackWarning;
         private string _fallbackWarning = string.Empty;
+        private bool _fallbackWarningIsWarning = true;
         private string _shakeItNote = string.Empty;
         private bool _showShakeItNote;
 
@@ -130,17 +131,21 @@ namespace QAdvanceFeedback.Ui.ViewModels
         public bool SourceEnabled { get => _sourceEnabled; private set => SetProperty(ref _sourceEnabled, value); }
         public string Status { get => _status; private set => SetProperty(ref _status, value); }
 
-        /// <summary>The orange "fallback estimate" warning: Plugin Internal source on a game whose selected
-        /// branch is a speed/RPM estimate.</summary>
+        /// <summary>The source status line (<see cref="FallbackWarningViewModel.Evaluate"/>, the tab's rule): the orange
+        /// "fallback estimate" warning for Sensitivity Window, the orange / white Raw Telemetry status (1.3.1).</summary>
         public bool ShowFallbackWarning { get => _showFallbackWarning; private set => SetProperty(ref _showFallbackWarning, value); }
         public string FallbackWarning { get => _fallbackWarning; private set => SetProperty(ref _fallbackWarning, value); }
+        /// <summary>Orange (true) or white (false).</summary>
+        public bool FallbackWarningIsWarning { get => _fallbackWarningIsWarning; private set => SetProperty(ref _fallbackWarningIsWarning, value); }
 
         private void RefreshFallbackWarning()
         {
-            bool show = FallbackWarningViewModel.Applies(Channel?.SourceMode,
-                _isLock ? Host.CurrentLockNativeness : Host.CurrentSlipNativeness);
-            FallbackWarning = show ? FallbackWarningViewModel.Message : string.Empty;
-            ShowFallbackWarning = show;
+            FallbackWarningViewModel.Evaluate(Channel?.SourceMode,
+                _isLock ? Host.CurrentLockNativeness : Host.CurrentSlipNativeness,
+                (Host as IRatioSupportHost)?.CurrentGameHasRatioData == true, out string text, out bool isWarning);
+            FallbackWarning = text;
+            FallbackWarningIsWarning = isWarning;
+            ShowFallbackWarning = text.Length > 0;
         }
 
         /// <summary>Source dropdown (two-way): switches the channel's source through the hub.</summary>
@@ -191,7 +196,9 @@ namespace QAdvanceFeedback.Ui.ViewModels
             IReadOnlyList<SourceMode> options = ShakeItSourceOptions.For(Host.ViperAvailable, channel.CustomSources?.HasContent() == true,
                 channel.SourceMode, state != ShakeItSourceState.NotSetUp);
             Choice<SourceMode>[] choices = options.Select(m => new Choice<SourceMode>(m,
-                m == SourceMode.ShakeIt ? ShakeItSourceUi.OptionLabel(state) : Strings.Get("Sources.Mode." + m))).ToArray();
+                m == SourceMode.ShakeIt ? ShakeItSourceUi.OptionLabel(state)
+                : m == SourceMode.InternalRawTelemetry ? Strings.Get(_isLock ? "Sources.Mode.InternalRawTelemetry.Lock" : "Sources.Mode.InternalRawTelemetry.Slip")
+                : Strings.Get("Sources.Mode." + m))).ToArray();
             // Replace the list only when it changed, so an open dropdown is not pulled out from under the driver.
             if (!choices.Select(c => c.Value).SequenceEqual(_sources.Select(c => c.Value))
                 || !choices.Select(c => c.Label).SequenceEqual(_sources.Select(c => c.Label)))
