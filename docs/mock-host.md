@@ -79,6 +79,11 @@ English. Kept in `MockHost.Settings.json`.
     confirmed (keys marked `#ratio`, reference SMax Lock 15 / Slip 10) or not yet (fallback, 66 / 64). The Wheel
     Lock / Wheel Slip tabs show the same answer as the orange (fallback) / white (confirmed) status line above the
     Source dropdown, and the key data's SMax follows: on confirmation the fallback learning of that game is deleted.
+  - **External Sim games (1.3.2):** **Slip scale declared (External Sim V1)** and **Lock / slip in direct mode (External
+    Sim V3)** set the flags SimHub declares for those games. Untick **Wheel speed**, **Wheel rotation (RPS)** and **Wheel slip**, add
+    `DataCorePlugin.GameRawData.WheelLockFrontLeft` ... `WheelSlipRearRight` as extra properties (0-1, 0-100 or negative; leave
+    the WheelLock ones out to see Lock borrow Slip), and the plugin reads them after half a second of non-zero values. The
+    speed must really change for the plugin to see braking or acceleration.
 - **Extra SimHub properties:** any property by its full name, with a number, true/false or text value.
   - **Add this game's slip-angle source properties** adds the current game's slip-angle, longitudinal and
     surface properties from `QAdvanceFeedback.SlipAngleSource.json`.
@@ -96,7 +101,7 @@ English. Kept in `MockHost.Settings.json`.
 MockHost.exe --capture <folder> [seconds]
 ```
 
-This shows each tab in turn - the plugin page's first tab and its Slip Angle tab, each added effect, Game
+This shows each tab in turn - the plugin page's first tab (also scrolled to the telemetry value range, when shown) and its Slip Angle tab, each added effect, Game
 Simulation and Language. Each page runs for `seconds`
 (default 2) and is saved as `mockhost-<n>-<name>.png`, then the app closes and saves as a normal exit does.
 Use a longer time when the plugin needs to observe the simulation first: a game's own tyre angle is promoted

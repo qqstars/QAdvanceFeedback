@@ -115,8 +115,13 @@ namespace QAdvanceFeedback.Settings
             // report wheel data (a Custom channel reading exactly the Raw Telemetry rows is the same signal).
             if (ch.SourceMode == SourceMode.InternalRawTelemetry
                 || (ch.SourceMode == SourceMode.Custom && RawSourceFallback.MatchesRawTelemetry(ch, isLockChannel)))
-                return SourceIdentity.WithRatio(SourceIdentity.WithWindow(identity, ch.RatioStartPercent, ch.RatioEndPercent),
-                    KnownSourceColdStartReference.CurrentGameIsRatio());
+                return SourceIdentity.WithTelemetry(
+                    SourceIdentity.WithRatio(SourceIdentity.WithWindow(identity, ch.RatioStartPercent, ch.RatioEndPercent),
+                        KnownSourceColdStartReference.CurrentGameIsRatio()),
+                    RawSourceFallback.CurrentTelemetryMarker(isLockChannel, ratioTier: true));
+            // 1.3.2: a channel reading exactly the Raw rows keys by what Raw reads: the estimate or the game's telemetry.
+            if (ch.SourceMode != SourceMode.ShakeIt && RawSourceFallback.MatchesRaw(ch, isLockChannel))
+                return SourceIdentity.WithTelemetry(identity, RawSourceFallback.CurrentTelemetryMarker(isLockChannel, ratioTier: false));
             if (ch.SourceMode != SourceMode.ShakeIt || ch.ShakeItAlgorithm == null) return identity;
             return identity + ch.ShakeItAlgorithm.Fingerprint(isLockChannel);
         }

@@ -25,7 +25,7 @@ namespace QAdvanceFeedback.Integration.ShakeIt
     /// script editor / version code, so the page asks the plugin rather than re-deriving what the engine
     /// reads. Everything that touches SimHub or WPF lives here, never in a view model.
     /// </summary>
-    public sealed class PluginPageHost : IPluginSettingsPageHost, ILearningMaturityHost, ICalibrationResetHost, IUpdateHost, IRatioSupportHost
+    public sealed class PluginPageHost : IPluginSettingsPageHost, ILearningMaturityHost, ICalibrationResetHost, IUpdateHost, IRatioSupportHost, ITelemetrySourceHost
     {
         private readonly QAdvanceFeedback _plugin;
         private readonly PluginManager _pluginManager;
@@ -146,7 +146,14 @@ namespace QAdvanceFeedback.Integration.ShakeIt
 
         /// <summary>The old page's ChannelShadowsRaw, for the page's (draft) source mode.</summary>
         public bool SourceShadowsRaw(WheelChannelSettings draftChannel, bool isLock) =>
-            _plugin.ShakeItSourceBlocked(draftChannel, isLock) || _plugin.ViperSourceBlocked(draftChannel, _plugin.CurrentGameId);
+            _plugin.SourceShadowsRaw(draftChannel, isLock);
+
+        // ---------------------------------------------------------------- ITelemetrySourceHost
+
+        public bool ReadsSimHubSlip(bool isLock) => _plugin.ReadsSimHubSlip(isLock);
+        public TelemetryUiState TelemetryState(bool isLock) => _plugin.TelemetryStateForDisplay(isLock);
+        public SlipAngleSourceSaveResult SaveTelemetrySource(string gameId, bool isLock, TelemetrySourceDefinition source) =>
+            _plugin.SaveTelemetrySource(gameId, isLock, source);
 
         public bool ManualGateReady(bool isLock, string sourceIdentity) => _plugin.ManualGateReadyForDisplay(isLock, sourceIdentity);
 

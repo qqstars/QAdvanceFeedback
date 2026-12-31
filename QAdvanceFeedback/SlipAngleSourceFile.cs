@@ -175,6 +175,20 @@ namespace QAdvanceFeedback
         /// owner 2026-11-24): bumps and hops then pause Slip Angle learning. Most games leave that field at 0, so it is read
         /// only for a row that says so.</summary>
         [JsonProperty("verticalAcceleration", NullValueHandling = NullValueHandling.Ignore)] public bool? VerticalAcceleration { get; set; }
+        // ---- 1.3.2: the game's Lock / Slip telemetry (docs\telemetry-fallback-design.md section 5), used only while SimHub's
+        // own feedback data is not usable. Four sources FL, FR, RL, RR of one script type; the result is read in [min, max].
+        [JsonProperty("lock", NullValueHandling = NullValueHandling.Ignore)] public List<string> Lock { get; set; }
+        [JsonProperty("lockMin", NullValueHandling = NullValueHandling.Ignore)] public double? LockMin { get; set; }
+        [JsonProperty("lockMax", NullValueHandling = NullValueHandling.Ignore)] public double? LockMax { get; set; }
+        /// <summary>property (default), javascript or ncalc.</summary>
+        [JsonProperty("lockScriptType", NullValueHandling = NullValueHandling.Ignore)] public string LockScriptType { get; set; }
+        /// <summary>True: the plugin detected the source and its range and may update them. The driver's own have no flag.</summary>
+        [JsonProperty("lockRangeAuto", NullValueHandling = NullValueHandling.Ignore)] public bool? LockRangeAuto { get; set; }
+        [JsonProperty("slip", NullValueHandling = NullValueHandling.Ignore)] public List<string> Slip { get; set; }
+        [JsonProperty("slipMin", NullValueHandling = NullValueHandling.Ignore)] public double? SlipMin { get; set; }
+        [JsonProperty("slipMax", NullValueHandling = NullValueHandling.Ignore)] public double? SlipMax { get; set; }
+        [JsonProperty("slipScriptType", NullValueHandling = NullValueHandling.Ignore)] public string SlipScriptType { get; set; }
+        [JsonProperty("slipRangeAuto", NullValueHandling = NullValueHandling.Ignore)] public bool? SlipRangeAuto { get; set; }
         /// <summary>Free text (which games a pattern matches, wheel order remarks). Never read by the plugin.</summary>
         [JsonProperty("note", NullValueHandling = NullValueHandling.Ignore)] public string Note { get; set; }
         [JsonExtensionData] public IDictionary<string, JToken> Extra { get; set; }
@@ -196,17 +210,44 @@ namespace QAdvanceFeedback
             SlipAngle = SlipAngle?.ToList(), Unit = Unit, Transform = Transform, Longitudinal = Longitudinal?.ToList(),
             Surface = Surface?.ToList(), Provisional = Provisional, VerticalAcceleration = VerticalAcceleration,
             SurfaceValues = SurfaceValues == null ? null : new Dictionary<string, string>(SurfaceValues),
+            Lock = Lock?.ToList(), LockMin = LockMin, LockMax = LockMax, LockScriptType = LockScriptType, LockRangeAuto = LockRangeAuto,
+            Slip = Slip?.ToList(), SlipMin = SlipMin, SlipMax = SlipMax, SlipScriptType = SlipScriptType, SlipRangeAuto = SlipRangeAuto,
         };
+
+        /// <summary>The channel's Lock / Slip telemetry source; null when the row has none.</summary>
+        public TelemetrySourceDefinition Telemetry(bool isLock)
+        {
+            List<string> sources = isLock ? Lock : Slip;
+            if (sources == null || sources.Count != 4) return null;
+            TelemetrySourceDefinition.TryParseScript(isLock ? LockScriptType : SlipScriptType, out Settings.ScriptType script);
+            return new TelemetrySourceDefinition(sources, script, isLock ? LockMin : SlipMin, isLock ? LockMax : SlipMax,
+                (isLock ? LockRangeAuto : SlipRangeAuto) == true, signAuto: (isLock ? LockRangeAuto : SlipRangeAuto) == false);
+        }
+
+        internal void SetTelemetry(bool isLock, TelemetrySourceDefinition d)
+        {
+            List<string> sources = d?.Sources.ToList();
+            string script = d == null ? null : TelemetrySourceDefinition.ScriptName(d.Script);
+            bool? auto = d == null ? null : d.RangeAuto ? true : d.SignAuto ? false : (bool?)null;
+            if (isLock) { Lock = sources; LockMin = d?.Min; LockMax = d?.Max; LockScriptType = script; LockRangeAuto = auto; }
+            else { Slip = sources; SlipMin = d?.Min; SlipMax = d?.Max; SlipScriptType = script; SlipRangeAuto = auto; }
+        }
 
         /// <summary>
         /// THE MERGE KEY (owner, 2026-11-23): two rows define the same thing when slipAngle, longitudinal, surface,
-        /// surfaceValues, unit, transform, provisional and verticalAcceleration agree (case ignored; no transform = direct, no provisional = false). The id and the
+        /// surfaceValues, unit, transform, provisional, verticalAcceleration and the Lock / Slip telemetry agree (case ignored; no transform = direct, no provisional = false). The id and the
         /// note are not part of it. Null is the empty row.
         /// </summary>
         public static bool SameSettings(SlipAngleSourceGame a, SlipAngleSourceGame b) =>
-            JToken.DeepEquals(Key(a), Key(b));
+            SameSlipAngle(a, b) && SameTelemetry(a, b, true) && SameTelemetry(a, b, false);
 
-        /// <summary>The merge key as one canonical text (id and note excluded) - what a Slip Angle learner's source
+        /// <summary>The slip-angle half of <see cref="SameSettings"/>: the Lock / Slip telemetry is not compared.</summary>
+        public static bool SameSlipAngle(SlipAngleSourceGame a, SlipAngleSourceGame b) => JToken.DeepEquals(Key(a), Key(b));
+
+        private static bool SameTelemetry(SlipAngleSourceGame a, SlipAngleSourceGame b, bool isLock) =>
+            string.Equals(a?.Telemetry(isLock)?.RowText, b?.Telemetry(isLock)?.RowText, StringComparison.Ordinal);
+
+        /// <summary>The slip-angle settings as one canonical text (id, note and the Lock / Slip telemetry excluded) - what a Slip Angle learner's source
         /// key hashes (parameters Version 21), so the same settings always give the same key.</summary>
         public static string SettingsText(SlipAngleSourceGame g) => Key(g).ToString(Newtonsoft.Json.Formatting.None);
 
@@ -282,6 +323,7 @@ namespace QAdvanceFeedback
             public string[] Surface;
             public Dictionary<string, SurfaceBucket> SurfaceValues;
             public bool VerticalAcceleration;
+            public TelemetrySourceDefinition Lock, Slip;
         }
 
         public static readonly SlipAngleSourceCatalog Empty = new SlipAngleSourceCatalog(new List<Row>());
@@ -317,6 +359,13 @@ namespace QAdvanceFeedback
 
         /// <summary>True when the game's row translates some surface value to Low-grip.</summary>
         public bool ReportsLowGrip(string gameId) => Resolve(gameId)?.SurfaceValues?.ContainsValue(SurfaceBucket.LowGrip) == true;
+
+        /// <summary>The game's Lock / Slip telemetry source; null when its row has none.</summary>
+        public TelemetrySourceDefinition Telemetry(string gameId, bool isLock)
+        {
+            Row row = Resolve(gameId);
+            return isLock ? row?.Lock : row?.Slip;
+        }
 
         /// <summary>A copy of the row <paramref name="gameId"/> gets; null when there is none.</summary>
         public SlipAngleSourceGame Find(string gameId) => Resolve(gameId)?.Game.Clone();
@@ -373,8 +422,10 @@ namespace QAdvanceFeedback
                     if (!seen.Add(name)) throw new FormatException(where + ": \"" + name + "\" is named by two rows.");
                 CheckFour(where, "slipAngle", g.SlipAngle, required: false);
                 CheckFour(where, "surface", g.Surface, required: false);
-                if (!g.HasSlipAngle && g.Surface == null && g.VerticalAcceleration != true && pattern.HasPatterns)
-                    throw new FormatException(where + ": a wildcard or regex row needs \"slipAngle\", \"surface\" or \"verticalAcceleration\".");
+                CheckTelemetry(where, "lock", g.Lock, g.LockMin, g.LockMax, g.LockScriptType);
+                CheckTelemetry(where, "slip", g.Slip, g.SlipMin, g.SlipMax, g.SlipScriptType);
+                if (!g.HasSlipAngle && g.Surface == null && g.VerticalAcceleration != true && g.Lock == null && g.Slip == null && pattern.HasPatterns)
+                    throw new FormatException(where + ": a wildcard or regex row needs \"slipAngle\", \"surface\", \"verticalAcceleration\", \"lock\" or \"slip\".");
                 if (g.Unit != null && !TryParseUnit(g.Unit, out _))
                     throw new FormatException(where + ": \"unit\" must be degrees, radians, ratio1 or ratio100.");
                 if (g.Transform != null && !TryParseTransform(g.Transform, out _))
@@ -404,6 +455,8 @@ namespace QAdvanceFeedback
                     Surface = surface,
                     SurfaceValues = values,
                     VerticalAcceleration = copy.VerticalAcceleration == true,
+                    Lock = copy.Telemetry(true),
+                    Slip = copy.Telemetry(false),
                     Entry = copy.HasSlipAngle
                         ? new SlipAngleRawSourceEntry(copy.Id, copy.SlipAngle.ToArray(), copy.Longitudinal?.ToArray(),
                             // atan2 of the two velocities is always radians (owner, 2026-11-24: no unit field for it).
@@ -424,6 +477,15 @@ namespace QAdvanceFeedback
             }
             if (paths.Count != 4 || paths.Any(string.IsNullOrWhiteSpace))
                 throw new FormatException(where + ": \"" + name + "\" needs four property names (FL, FR, RL, RR).");
+        }
+
+        private static void CheckTelemetry(string where, string name, List<string> sources, double? min, double? max, string script)
+        {
+            CheckFour(where, name, sources, required: false);
+            if (min.HasValue != max.HasValue || (min.HasValue && !new Core.Telemetry.TelemetryRange(min.Value, max.Value).IsUsable))
+                throw new FormatException(where + ": \"" + name + "Min\" must be below \"" + name + "Max\" (or leave both out).");
+            if (!TelemetrySourceDefinition.TryParseScript(script, out _))
+                throw new FormatException(where + ": \"" + name + "ScriptType\" must be property, javascript or ncalc.");
         }
 
         internal static bool TryParseUnit(string text, out SlipAngleUnit unit)
@@ -607,7 +669,7 @@ namespace QAdvanceFeedback
         /// <summary>The file's settings for a shipped game are not the compiled ones any more (however the ids are
         /// written): "Restore this game's source" is enabled.</summary>
         public bool CanRestore(string gameId) =>
-            HasCompiledDefault(gameId) && !IsBroken && !SlipAngleSourceGame.SameSettings(Current(gameId), Compiled(gameId));
+            HasCompiledDefault(gameId) && !IsBroken && !SlipAngleSourceGame.SameSlipAngle(Current(gameId), Compiled(gameId));
 
         /// <summary>Reads the file (creating it from the compiled copy when missing) and puts it in use.</summary>
         public void Load()
@@ -685,6 +747,53 @@ namespace QAdvanceFeedback
                 if (!complete) return SlipAngleSourceSaveResult.Incomplete;
             }
 
+            SlipAngleSourceGame compiled = restoreCompiled ? Compiled(gameId) : null;
+            if (restoreCompiled && compiled == null) return SlipAngleSourceSaveResult.Unavailable;
+            return Rewrite(gameId, current =>
+            {
+                if (!restoreCompiled) return Desired(current, edit, angle, lat, lng, surface);
+                // The shipped slip-angle source; the game's Lock / Slip telemetry is not part of it.
+                SlipAngleSourceGame d = compiled.SettingsOnly();
+                d.SetTelemetry(true, current?.Telemetry(true) ?? d.Telemetry(true));
+                d.SetTelemetry(false, current?.Telemetry(false) ?? d.Telemetry(false));
+                return d;
+            });
+        }
+
+        /// <summary>Writes the Lock and / or Slip telemetry source the plugin DETECTED (1.3.2); null leaves that channel as it
+        /// is, and so does a driver's source found in the file (edited since the plugin last read it). The rest
+        /// of the game's settings are kept, and it is merged like every other save (<see cref="Place"/>).</summary>
+        public SlipAngleSourceSaveResult SaveTelemetry(string gameId, TelemetrySourceDefinition lockSource, TelemetrySourceDefinition slipSource)
+        {
+            if (string.IsNullOrEmpty(gameId)) return SlipAngleSourceSaveResult.Unavailable;
+            return Rewrite(gameId, current =>
+            {
+                SlipAngleSourceGame d = current?.SettingsOnly() ?? new SlipAngleSourceGame();
+                if (lockSource != null && MayReplace(d.Telemetry(true), lockSource)) d.SetTelemetry(true, lockSource);
+                if (slipSource != null && MayReplace(d.Telemetry(false), slipSource)) d.SetTelemetry(false, slipSource);
+                return d;
+            });
+        }
+
+        private static bool MayReplace(TelemetrySourceDefinition inFile, TelemetrySourceDefinition detected) =>
+            inFile == null || inFile.IsAuto
+            || (inFile.SignAuto && detected.SignAuto && inFile.Min == detected.Min && inFile.Max == detected.Max);
+
+        /// <summary>The driver's save of one channel's telemetry source; null takes it out (the plugin detects it again).</summary>
+        public SlipAngleSourceSaveResult SaveTelemetryChannel(string gameId, bool isLock, TelemetrySourceDefinition source)
+        {
+            if (string.IsNullOrEmpty(gameId)) return SlipAngleSourceSaveResult.Unavailable;
+            return Rewrite(gameId, current =>
+            {
+                SlipAngleSourceGame d = current?.SettingsOnly() ?? new SlipAngleSourceGame();
+                d.SetTelemetry(isLock, source);
+                return d;
+            });
+        }
+
+        /// <summary>Reads the file as it is now, gives the game what <paramref name="change"/> makes of its row, writes and uses it.</summary>
+        private SlipAngleSourceSaveResult Rewrite(string gameId, Func<SlipAngleSourceGame, SlipAngleSourceGame> change)
+        {
             lock (_gate)
             {
                 SlipAngleSourceDocument doc;
@@ -698,14 +807,7 @@ namespace QAdvanceFeedback
 
                 int index = SlipAngleSourceCatalog.ResolveIndex(doc.Games, gameId);
                 SlipAngleSourceGame current = index >= 0 ? doc.Games[index] : null;
-                SlipAngleSourceGame desired;
-                if (restoreCompiled)
-                {
-                    SlipAngleSourceGame compiled = Compiled(gameId);
-                    if (compiled == null) return SlipAngleSourceSaveResult.Unavailable;
-                    desired = compiled.SettingsOnly();
-                }
-                else desired = Desired(current, edit, angle, lat, lng, surface);
+                SlipAngleSourceGame desired = change(current);
                 if (SlipAngleSourceGame.SameSettings(current, desired)) return SlipAngleSourceSaveResult.Unchanged;
                 SlipAngleSourceSaveResult result = current != null && current.HasSlipAngle && !desired.HasSlipAngle
                     ? SlipAngleSourceSaveResult.Removed : SlipAngleSourceSaveResult.Saved;
@@ -777,6 +879,20 @@ namespace QAdvanceFeedback
         /// <summary>Gives <paramref name="gameId"/> the settings <paramref name="desired"/>, merging (see <see cref="Save"/>).</summary>
         internal static void Place(List<SlipAngleSourceGame> games, string gameId, SlipAngleSourceGame desired)
         {
+            // 0. A row of its own that nothing else can be merged with is changed where it is, with its note and other fields.
+            List<SlipAngleSourceGame> naming = games.Where(g => SlipAngleGameIdPattern.Parse(g.Id).IsExact(gameId)).ToList();
+            if (naming.Count == 1 && SlipAngleGameIdPattern.Parse(naming[0].Id).Without(gameId).Length == 0
+                && !SlipAngleSourceGame.SameSettings(desired, null)
+                && !games.Any(g => g != naming[0] && SlipAngleSourceGame.SameSettings(g, desired)))
+            {
+                SlipAngleSourceGame changed = desired.SettingsOnly();
+                changed.Id = naming[0].Id;
+                changed.Note = naming[0].Note;
+                changed.Extra = naming[0].Extra;
+                games[games.IndexOf(naming[0])] = changed;
+                return;
+            }
+
             // 1. Out of the row that names it exactly.
             for (int i = games.Count - 1; i >= 0; i--)
             {

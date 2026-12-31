@@ -53,6 +53,8 @@ namespace QAdvanceFeedback.Ui.ViewModels
             // are written first (the old page's FlushKeyDataPersistNow before the list changed).
             LockTab.Sources.BeforeViperGameToggle += (s, e) => FlushKeyData();
             SlipTab.Sources.BeforeViperGameToggle += (s, e) => FlushKeyData();
+            LockTab.Sources.TelemetryRange.PendingChanged += RaiseDirtyChanged;
+            SlipTab.Sources.TelemetryRange.PendingChanged += RaiseDirtyChanged;
             GForceTab = new GForcePageViewModel(Context);
 
             if (host is ISlipAngleTabHost slipAngleHost)
@@ -80,8 +82,9 @@ namespace QAdvanceFeedback.Ui.ViewModels
 
         /// <summary>The page holds edits not yet applied: enables Apply and shows the banner - one fact,
         /// so the two can never disagree. The Slip Angle tab's per-wheel telemetry source is not a setting (it lives in
-        /// QAdvanceFeedback.SlipAngleSource.json), so its pending edit counts here too.</summary>
-        public bool IsDirty => _draft.IsDirty || (SlipAngleTab?.HasPendingTelemetry ?? false);
+        /// QAdvanceFeedback.SlipAngleSource.json), so its pending edit counts here too; so do the Lock / Slip telemetry ranges.</summary>
+        public bool IsDirty => _draft.IsDirty || (SlipAngleTab?.HasPendingTelemetry ?? false)
+            || LockTab.Sources.TelemetryRange.HasPending || SlipTab.Sources.TelemetryRange.HasPending;
 
         private void RaiseDirtyChanged()
         {
@@ -184,6 +187,8 @@ namespace QAdvanceFeedback.Ui.ViewModels
             // The Slip Angle per-wheel telemetry source goes to its own file (a refused one stays on the tab, red;
             // the rest of the Apply goes through).
             SlipAngleTab?.ApplyTelemetrySource();
+            LockTab.Sources.TelemetryRange.Apply();
+            SlipTab.Sources.TelemetryRange.Apply();
             _draft.Apply();
             // The plugin applies, saves and broadcasts the diff against what it last applied, with the
             // running game and the Slip Angle identity tier (ruling: the page does not broadcast again).
@@ -209,6 +214,9 @@ namespace QAdvanceFeedback.Ui.ViewModels
                 QAdvanceFeedbackSettings values = SettingsJsonLeaves.DeepCopy(_host.Settings ?? _draft.Settings);
                 values.RestoreDefaults();
                 _draft.ReplaceDraft(values);
+                // The game's value range is not one of the settings restored; what was typed is an unapplied edit.
+                LockTab.Sources.TelemetryRange.Discard();
+                SlipTab.Sources.TelemetryRange.Discard();
                 Apply();
             });
         }

@@ -7,7 +7,8 @@ namespace QAdvanceFeedback.Core.Normalized
     /// fallback) - docs\internal-source-learning-design.md: no source ever feeds another source's learning,
     /// so the borrow only ever pairs the SAME source type across the two channels.
     /// <list type="bullet">
-    /// <item>Slip internal (Plugin Internal) - Lock internal, always, whatever Lock has selected.</item>
+    /// <item>Slip internal (Plugin Internal) - Lock internal, always, whatever Lock has selected; but not while only one of
+    /// the two reads the game's telemetry (1.3.2): an estimate and a measured value are different scales.</item>
     /// <item>Slip ShakeIt - the active Lock identity only when it is ShakeIt too (paired by source type, so
     /// each channel keeps its own algorithm fingerprint).</item>
     /// <item>Slip Viper - the active Lock identity only when it is Viper too.</item>
@@ -25,7 +26,9 @@ namespace QAdvanceFeedback.Core.Normalized
             if (string.IsNullOrEmpty(slipIdentity)) return null;
             if (!string.IsNullOrEmpty(slipInternalIdentity)
                 && string.Equals(slipIdentity, slipInternalIdentity, StringComparison.Ordinal))
-                return string.IsNullOrEmpty(lockInternalIdentity) ? null : lockInternalIdentity;
+                return string.IsNullOrEmpty(lockInternalIdentity)
+                    || SourceIdentity.HasTelemetryMarker(slipIdentity) != SourceIdentity.HasTelemetryMarker(lockInternalIdentity)
+                    ? null : lockInternalIdentity;
 
             if (string.IsNullOrEmpty(activeLockIdentity)) return null;
             KnownFeedbackSource slipType = KnownSourceColdStartReference.Classify(slipIdentity, isLockChannel: false);

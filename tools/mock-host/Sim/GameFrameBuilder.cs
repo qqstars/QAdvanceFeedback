@@ -12,6 +12,8 @@ namespace MockHost.Sim
     {
         private const double StandardGravity = 9.80665;
         private const double WheelRadiusMetres = 0.33;
+        // What SimHub declares for an External Sim API V1 game.
+        private const double ExternalSimSlipScale = 0.5;
 
         public static GameData Build(SimulationState s, double wave, StatusDataBase previous)
         {
@@ -44,6 +46,9 @@ namespace MockHost.Sim
             GroundSpeed = s.ReportsGroundSpeed,
             LocalVelocity = true,
             YawChangeVelocity = s.ReportsYawRate,
+            WheelsSlipDirectMode = s.DirectLockSlip,
+            WheelsLockDirectMode = s.DirectLockSlip,
+            WheelSlipCalibrationProvider = s.DeclaresSlipScale ? new WheelSlipProvider { SlipScale = ExternalSimSlipScale } : null,
         };
 
         private static StatusDataBase New(SimulationState s, double wave)

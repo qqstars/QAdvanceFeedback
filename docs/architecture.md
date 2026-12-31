@@ -526,6 +526,33 @@ Raw Telemetry only; Start must be below End, a refused edit shows `RatioError`);
   (`QAdvanceFeedback.CurrentGameReportsWheelData`, the same per-game map as the defaults); both surfaces refresh it
   once a second while shown.
 
+### Wheel Lock/Slip telemetry fallback (1.3.2)
+
+Design: `docs/telemetry-fallback-design.md`. For games (mostly External Sim) whose `FeedbackData` has no usable lock / slip
+but which publish `GameRawData.WheelLock*` / `WheelSlip*`.
+
+- **Where.** A new Layer 3 branch, `WheelSlipBranchNames.Telemetry`, chosen in `RawCalculatorEngine.SelectBranch` per
+  channel. Both Internal types and the Raw fallback of ShakeIt / Viper get it without a new source type.
+- **When.** The usual branch wins once the array it reads (`WheelSlip`, `WheelRPS`, `WheelSpeed`) has held a non-zero value
+  in this game; capability flags are not evidence. Without telemetry the usual branch's output is unchanged, with one
+  exception: `DirectSlipFeedback` (always 0) is skipped and the next branch is used. A game CONFIRMED for wheel data keeps
+  the slip ratio on the Raw Telemetry tier.
+- **Reading.** `TelemetrySourceRuntime` (data thread) reads the properties, feeds `TelemetrySignalDetector` (scale, sign,
+  when it is certain) and returns 0-100 per wheel. `TelemetryRange` maps the range; `TelemetryExpression` writes, recognises and
+  computes the plugin's own `Min(S, Max(0.0, sign * [property]))`, so the expression engine only runs for a driver's own
+  expression. A gap is held for 0.5 s, then the whole channel goes back to its usual branch.
+- **Pedals.** The Normalized trigger threshold already gates both channels. The one addition: the brake (2 % or more)
+  mutes Slip while Lock borrows that same slip and both read the same sign, on plugin-written sources only.
+- **File.** `lock` / `slip`, `...Min` / `...Max`, `...ScriptType`, `...RangeAuto` in the game's row of
+  `QAdvanceFeedback.SlipAngleSource.json`. They are not part of `SettingsText`, so the slip-angle learning keys do not move.
+  A detected source is saved on a pool thread; it never replaces a driver's
+  source found in the file. `RangeAuto`: true = all detected; false = range typed on the page, only the sign is still detected
+  (`SignAuto`); absent = the driver's.
+- **Learning.** `SourceIdentity.WithTelemetry` adds `#tel=...` (source, script type, range) to the Raw / Raw Telemetry identity,
+  through `RawSourceFallback.TelemetryMarker`, so the engine, the page and the panels form the same key.
+- **UI.** `TelemetryRangeViewModel` (range row), `FallbackWarningViewModel` (status line); both ask the optional host
+  capabilities `ITelemetryStateHost` / `ITelemetrySourceHost`.
+
 ### Wheel Lock/Slip Projector: how it works and why
 
 `ProjectedWheelLockSlipEngine` (Layer 5) is the one property tier meant to be bound to hardware. It

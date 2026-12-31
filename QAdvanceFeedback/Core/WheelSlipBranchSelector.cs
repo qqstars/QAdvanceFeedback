@@ -34,7 +34,9 @@ namespace QAdvanceFeedback.Core
         /// so a direct unit test against a null snapshot gets an honest, non-throwing answer rather than
         /// a NullReferenceException.
         /// </summary>
-        public static string Select(RawWheelTelemetrySnapshot caps, bool isLock)
+        /// <param name="ignoreDirectMode">Skip <see cref="WheelSlipBranchNames.DirectSlipFeedback"/>, a branch with no value
+        /// of its own (1.3.2).</param>
+        public static string Select(RawWheelTelemetrySnapshot caps, bool isLock, bool ignoreDirectMode = false)
         {
             if (caps == null) return WheelSlipBranchNames.NoBranchMatched;
 
@@ -59,7 +61,7 @@ namespace QAdvanceFeedback.Core
                 return WheelSlipBranchNames.Rps;
 
             // Branch 6: WheelsSlipDirectMode (shared, genuine no-op in SimHub itself)
-            if (caps.CapabilityWheelsSlipDirectMode == true)
+            if (!ignoreDirectMode && caps.CapabilityWheelsSlipDirectMode == true)
                 return WheelSlipBranchNames.DirectSlipFeedback;
 
             // Branch 7: WheelsSlip (shared)

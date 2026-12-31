@@ -26,9 +26,9 @@ namespace QAdvanceFeedback.Core
         /// branch this session's own captured capabilities dispatch Lock to.</summary>
         public const string Rps = "RPS";
 
-        /// <summary>Shared: the title reports a direct slip-feedback capability with no signal this
-        /// plugin can read yet - a genuine, deliberate zero (no title reaching this branch has ever
-        /// been observed to expect anything else here), not a gap in this port.</summary>
+        /// <summary>Shared: the title reports a direct slip-feedback capability (SimHub's External Sim interface, V3).
+        /// SimHub's effect then plays the game's own values, which FeedbackData does not carry for Lock, so the engine never
+        /// stays here (1.3.2): it reads <see cref="Telemetry"/>, else the next branch.</summary>
         public const string DirectSlipFeedback = "Direct slip feedback";
 
         /// <summary>Shared: a learned slip-ratio percentile band. The branch this session's own
@@ -52,6 +52,11 @@ namespace QAdvanceFeedback.Core
         /// explicitly here, rather than silently reporting <see cref="RpmVsSpeedLegacy"/> as if it were
         /// certain.</summary>
         public const string RpmVsSpeedAssumedLegacy = "RPM vs Speed (assumed legacy - container flag unreadable)";
+
+        /// <summary>Shared (1.3.2): the game's own Lock / Slip values from <c>DataCorePlugin.GameRawData</c>. Never selected
+        /// from the capabilities: it replaces a branch with no live wheel data - see <c>RawCalculatorEngine</c> and
+        /// docs\telemetry-fallback-design.md section 3.</summary>
+        public const string Telemetry = "Telemetry";
 
         /// <summary>No capability/telemetry snapshot was supplied to <c>Compute</c> at all (the
         /// <c>rawTelemetry</c> parameter was left at its default null) - e.g. an older caller/test that

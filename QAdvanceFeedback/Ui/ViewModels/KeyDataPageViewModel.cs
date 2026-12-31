@@ -228,7 +228,7 @@ namespace QAdvanceFeedback.Ui.ViewModels
         {
             WheelChannelSettings draft = DraftChannel;
             _shadowing = draft != null && (PageHost?.SourceShadowsRaw(draft, IsLock) ?? false);
-            return _shadowing ? RawSourceFallback.RawIdentity(IsLock) : KeyDataPanelModel.Identity(draft, IsLock);
+            return _shadowing ? RawSourceFallback.EffectiveRawIdentity(IsLock) : KeyDataPanelModel.Identity(draft, IsLock);
         }
 
         /// <summary>A channel the shared resolver reads: the draft's source (Raw's while shadowed) and

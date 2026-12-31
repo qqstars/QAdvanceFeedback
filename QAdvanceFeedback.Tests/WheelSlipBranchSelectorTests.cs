@@ -92,11 +92,12 @@ namespace QAdvanceFeedback.Tests
         }
 
         [Fact]
-        public void Branch6_DirectSlipFeedback_is_shared_and_always_zero_by_design()
+        public void Branch6_DirectSlipFeedback_is_shared_and_can_be_skipped()
         {
             RawWheelTelemetrySnapshot caps = Caps(directMode: true);
             Assert.Equal(WheelSlipBranchNames.DirectSlipFeedback, WheelSlipBranchSelector.Select(caps, isLock: true));
             Assert.Equal(WheelSlipBranchNames.DirectSlipFeedback, WheelSlipBranchSelector.Select(caps, isLock: false));
+            Assert.NotEqual(WheelSlipBranchNames.DirectSlipFeedback, WheelSlipBranchSelector.Select(caps, isLock: true, ignoreDirectMode: true));
         }
 
         [Fact]
