@@ -83,7 +83,7 @@ namespace MockHost.ViewModels
         private double _lateralG, _longitudinalG, _yawRate, _lateralVelocity;
         private bool _autoWave, _waveProperties;
         private double _wavePeriod = 4;
-        private bool _reportsWheelSpeed = true, _reportsWheelRps = true, _reportsWheelSlip = true, _reportsGroundSpeed = true, _reportsYawRate = true, _wheelDataReadsZero;
+        private bool _reportsWheelSpeed = true, _reportsWheelRps = true, _reportsWheelSlip = true, _reportsGroundSpeed = true, _reportsYawRate = true, _wheelDataReadsZero, _declaresSlipScale, _directLockSlip;
         private string _status = string.Empty, _message = string.Empty, _health = string.Empty, _sourceHint = string.Empty, _ratioStatus = string.Empty;
 
         public GameSimulationViewModel(PluginRunner runner, string path)
@@ -141,6 +141,8 @@ namespace MockHost.ViewModels
         public bool ReportsGroundSpeed { get => _reportsGroundSpeed; set => Set(ref _reportsGroundSpeed, value); }
         public bool ReportsYawRate { get => _reportsYawRate; set => Set(ref _reportsYawRate, value); }
         public bool WheelDataReadsZero { get => _wheelDataReadsZero; set => Set(ref _wheelDataReadsZero, value); }
+        public bool DeclaresSlipScale { get => _declaresSlipScale; set => Set(ref _declaresSlipScale, value); }
+        public bool DirectLockSlip { get => _directLockSlip; set => Set(ref _directLockSlip, value); }
 
         public string Status { get => _status; private set => SetProperty(ref _status, value); }
         public string Message { get => _message; private set => SetProperty(ref _message, value); }
@@ -187,6 +189,7 @@ namespace MockHost.ViewModels
                 Wheels = Wheels.Select(w => w.ToState()).ToArray(),
                 ReportsWheelSpeed = ReportsWheelSpeed, ReportsWheelRps = ReportsWheelRps, ReportsWheelSlip = ReportsWheelSlip,
                 ReportsGroundSpeed = ReportsGroundSpeed, ReportsYawRate = ReportsYawRate, WheelDataReadsZero = WheelDataReadsZero,
+                DeclaresSlipScale = DeclaresSlipScale, DirectLockSlip = DirectLockSlip,
                 Properties = properties,
             };
         }
@@ -315,6 +318,7 @@ namespace MockHost.ViewModels
                 AutoWave = s.AutoWave; WaveProperties = s.WaveProperties; WavePeriod = s.WavePeriodSeconds;
                 ReportsWheelSpeed = s.ReportsWheelSpeed; ReportsWheelRps = s.ReportsWheelRps; ReportsWheelSlip = s.ReportsWheelSlip;
                 ReportsGroundSpeed = s.ReportsGroundSpeed; ReportsYawRate = s.ReportsYawRate; WheelDataReadsZero = s.WheelDataReadsZero;
+                DeclaresSlipScale = s.DeclaresSlipScale; DirectLockSlip = s.DirectLockSlip;
                 for (int i = 0; i < Wheels.Count && s.Wheels != null && i < s.Wheels.Length; i++) Wheels[i].Load(s.Wheels[i]);
                 foreach (KeyValuePair<string, string> p in file.Properties ?? new List<KeyValuePair<string, string>>())
                     Properties.Add(NewRow(p.Key, p.Value));

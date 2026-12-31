@@ -31,6 +31,7 @@ namespace QAdvanceFeedback.Core
             WheelSlipBranchNames.WheelSpeedLock,
             WheelSlipBranchNames.Rps,
             WheelSlipBranchNames.RpsAndDummyRadius,
+            WheelSlipBranchNames.Telemetry,
         };
 
         private static readonly HashSet<string> SlipNative = new HashSet<string>
@@ -38,6 +39,7 @@ namespace QAdvanceFeedback.Core
             WheelSlipBranchNames.PrecalibratedSlip,
             WheelSlipBranchNames.SlipData,
             WheelSlipBranchNames.WheelsSpeed,
+            WheelSlipBranchNames.Telemetry,
         };
 
         private static readonly HashSet<string> Fallback = new HashSet<string>

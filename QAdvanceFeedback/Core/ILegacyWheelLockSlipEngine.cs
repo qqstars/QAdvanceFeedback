@@ -59,9 +59,11 @@ namespace QAdvanceFeedback.Core
         /// parameter keeps compiling and behaving EXACTLY as before (a real implementation must fall
         /// back to its own pre-dispatch fixed behaviour in this case, never throw or silently zero out -
         /// see <c>QAdvanceFeedback.Core.RawCalculator.RawCalculatorEngine</c>'s own remarks).</param>
+        /// <param name="telemetry">1.3.2: the game's own Lock / Slip values from GameRawData, used where the selected branch
+        /// has no live wheel data. Null: none.</param>
         LegacyWheelLockSlipResult Compute(
             ITelemetrySample sample, LegacyThresholds? thresholds = null,
             AggregationWeights? lockAggregation = null, AggregationWeights? slipAggregation = null,
-            RawWheelTelemetrySnapshot rawTelemetry = null);
+            RawWheelTelemetrySnapshot rawTelemetry = null, Telemetry.TelemetryChannelInput telemetry = null);
     }
 }

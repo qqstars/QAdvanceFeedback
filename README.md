@@ -608,6 +608,38 @@ SimHub's values.
     sensitivity** moves the lock window (0: 90-100 %, 25: 70-100 %, 50: 50-80 %, 75: 27.5-47.5 %, 100: 5-15 %).
   - While both channels are on an Internal type, switching one switches the other too, so they keep learning on
     the same scale. Each type, and each Start / End window, learns separately.
+- **The game's own Lock / Slip telemetry (1.3.2).** Some games, mostly those connected through SimHub's External Sim
+  interface, give SimHub no usable wheel slip or lock, but do publish `DataCorePlugin.GameRawData.WheelLock*` /
+  `WheelSlip*` (`FrontLeft`, `FrontRight`, `RearLeft`, `RearRight`). Both Internal types then read those by themselves:
+  - Order, per channel: SimHub's own data for the game, then this telemetry, then the speed / RPM / pedal estimate. The
+    telemetry is used only while the first gives nothing but zeros.
+  - The value range is detected while you drive: 0-1 or 0-100, and which sign is lock when there are negative values
+    (from what happens on the brake and on the throttle). A wheel that spins past 1 is limited to full.
+  - A game with `WheelSlip*` but no `WheelLock*`: Lock borrows Slip. If that slip is never negative, the plugin cannot
+    tell lock from spin by the value, so any braking (2 % or more) silences Slip.
+  - The line above the Source dropdown says so: white "Using this game's telemetry as the source data", or orange when
+    Lock borrows Slip.
+  - **Source value range** (under the four source rows, only while the telemetry is in use): the value that means 0 %,
+    and the one that means 100 %. The end nearer 0 is silent: with `-2` and `0`, 0 is 0 %, -1 is 50 % and -2 is 100 %.
+    It is filled in for you. Change it and press **Apply** to set it for this game; clear both boxes and **Apply** to
+    have it detected again.
+  - It is saved per game in `QAdvanceFeedback.SlipAngleSource.json`, after about 30 seconds of driving with some braking
+    and throttle. You can edit it there:
+
+    ```json
+    {
+      "id": "YourGameId",
+      "lock": [ "Min(1.0, Max(0.0, -1.0 * [DataCorePlugin.GameRawData.WheelSlipFrontLeft]))", "...", "...", "..." ],
+      "lockMin": 0, "lockMax": 1, "lockScriptType": "ncalc", "lockRangeAuto": true
+    }
+    ```
+
+    The four entries are front left, front right, rear left, rear right. `lockScriptType` is `property`, `ncalc` or
+    `javascript`. The range is that of the expression's **result**. `slip`, `slipMin`, `slipMax`, `slipScriptType` work
+    the same way. `lockRangeAuto`: `true` = all of it was
+    detected; `false` = you set the range on the page, only the sign is still detected. Delete it (or use your own
+    expression) and the plugin never changes that channel again.
+  - What is learned on the telemetry is kept apart from what is learned on the estimate, and per value range.
 - Want the vibration to kick in later? **Raise the trigger threshold.**
 - Want one axle to matter more than the other? **Adjust the wheel combination weights** — the
   front/rear axle weighting in particular is worth tuning to your car and your own preference.

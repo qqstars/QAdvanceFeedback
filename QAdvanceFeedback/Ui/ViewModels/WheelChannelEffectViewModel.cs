@@ -142,7 +142,9 @@ namespace QAdvanceFeedback.Ui.ViewModels
         {
             FallbackWarningViewModel.Evaluate(Channel?.SourceMode,
                 _isLock ? Host.CurrentLockNativeness : Host.CurrentSlipNativeness,
-                (Host as IRatioSupportHost)?.CurrentGameHasRatioData == true, out string text, out bool isWarning);
+                (Host as IRatioSupportHost)?.CurrentGameHasRatioData == true, out string text, out bool isWarning,
+                TelemetryUiState.For(Host as ITelemetryStateHost, Channel, _isLock), _isLock,
+                (Host as ITelemetryStateHost)?.ReadsSimHubSlip(_isLock) == true);
             FallbackWarning = text;
             FallbackWarningIsWarning = isWarning;
             ShowFallbackWarning = text.Length > 0;

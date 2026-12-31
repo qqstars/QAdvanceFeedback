@@ -274,6 +274,20 @@
               <Button    Grid.Row="3" Grid.Column="3" DataContext="{Binding Rows[3]}" Content="{Binding ActionLabel}" Command="{Binding ActionCommand}"
                          IsEnabled="{Binding IsEnabled}" Visibility="{Binding ShowAction, Converter={StaticResource VisibleWhen}}"/>
             </Grid>
+            <!-- 1.3.2: the lowest and highest value of the game's own Lock / Slip telemetry, while the channel reads it. -->
+            <StackPanel x:Name="TelemetryRangePanel" DataContext="{Binding TelemetryRange}"
+                        Visibility="{Binding Show, Mode=OneWay, Converter={StaticResource VisibleWhen}}">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="ChannelAlign"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{Binding Label, Mode=OneWay}" ToolTip="{Binding ToolTip, Mode=OneWay}"/>
+                <TextBox Grid.Column="1" Width="80" Text="{Binding Min, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding ToolTip, Mode=OneWay}"/>
+                <TextBox Grid.Column="2" Width="80" Text="{Binding Max, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding ToolTip, Mode=OneWay}"/>
+              </Grid>
+              <TextBlock Text="{Binding Error, Mode=OneWay}" TextWrapping="Wrap" Foreground="#FFCC4400"
+                         Visibility="{Binding ShowError, Mode=OneWay, Converter={StaticResource VisibleWhen}}"/>
+            </StackPanel>
           </StackPanel>
 
           <!-- KEY DATA POINTS (agent A2's view, bound to KeyDataPageViewModel). -->

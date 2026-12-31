@@ -13,7 +13,9 @@ namespace QAdvanceFeedback.Ui.ViewModels
     /// a speed/RPM estimate (as before);</item>
     /// <item>"Internal (Lock / Slip Raw Telemetry)" (1.3.1, owner 2026-11-28): ALWAYS shown - ORANGE while the game has
     /// not reported wheel speed / RPS (the fallback: the sensitivity calculation), WHITE once it has (the slip ratio
-    /// with the Start / End window);</item>
+    /// with the Start / End window), or while it reads SimHub's own slip data (1.3.2: real data, not an estimate);</item>
+    /// <item>Any source that really reads the game's own Lock / Slip telemetry (1.3.2): that, instead of the above -
+    /// WHITE, or ORANGE while Lock borrows Slip;</item>
     /// <item>ShakeIt Built-in, Viper and Custom: nothing.</item>
     /// </list>
     /// </summary>
@@ -32,16 +34,28 @@ namespace QAdvanceFeedback.Ui.ViewModels
         /// THE RULE. <paramref name="text"/> empty = nothing shown. <paramref name="isWarning"/>: orange, else white.
         /// </summary>
         public static void Evaluate(SourceMode? mode, SourceNativeness nativeness, bool gameHasRatioData,
-            out string text, out bool isWarning)
+            out string text, out bool isWarning, TelemetryUiState telemetry = null, bool isLock = false, bool simHubSlip = false)
         {
             isWarning = true;
             text = string.Empty;
+            if (telemetry != null)
+            {
+                isWarning = isLock && telemetry.Source.BorrowsSlip;
+                text = Strings.Get(isWarning ? "Source.Telemetry.BorrowsSlip" : "Source.Telemetry.Active");
+                return;
+            }
             if (mode == SourceMode.InternalRawTelemetry)
             {
                 if (gameHasRatioData)
                 {
                     isWarning = false;
                     text = Strings.Get("Source.RawTelemetry.Active");
+                    return;
+                }
+                if (simHubSlip)
+                {
+                    isWarning = false;
+                    text = Strings.Get("Source.RawTelemetry.SimHubSlip");
                     return;
                 }
                 text = Strings.Get("Source.RawTelemetry.Fallback");
@@ -59,9 +73,10 @@ namespace QAdvanceFeedback.Ui.ViewModels
 
         public static string Message => Strings.Get("Source.FallbackWarning.LockSlip");
 
-        public void Refresh(SourceMode? mode, SourceNativeness nativeness, bool gameHasRatioData = false)
+        public void Refresh(SourceMode? mode, SourceNativeness nativeness, bool gameHasRatioData = false,
+            TelemetryUiState telemetry = null, bool isLock = false, bool simHubSlip = false)
         {
-            Evaluate(mode, nativeness, gameHasRatioData, out string text, out bool isWarning);
+            Evaluate(mode, nativeness, gameHasRatioData, out string text, out bool isWarning, telemetry, isLock, simHubSlip);
             Text = text;
             IsWarning = isWarning;
             ShowWarning = text.Length > 0;

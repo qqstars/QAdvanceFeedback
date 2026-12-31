@@ -420,7 +420,7 @@ namespace QAdvanceFeedback.Settings
                     ? KnownFeedbackSource.ShakeItMotorsExport
                     : KnownFeedbackSource.Unknown;
 
-            if (string.Equals(sourceIdentity, ShippedRawIdentity(isLockChannel), StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(SourceIdentity.WithoutWindow(sourceIdentity), ShippedRawIdentity(isLockChannel), StringComparison.OrdinalIgnoreCase))
                 return KnownFeedbackSource.QAdvanceFeedbackRaw;
             if (string.Equals(sourceIdentity, ShippedShakeItIdentity(isLockChannel), StringComparison.OrdinalIgnoreCase))
                 return KnownFeedbackSource.ShakeItMotorsExport;

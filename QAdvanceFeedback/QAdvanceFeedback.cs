@@ -800,6 +800,7 @@ namespace QAdvanceFeedback
             _runtimeStore.LoadRatioSupport(out var ratioSupportData);
             _ratioSupport = new Dictionary<string, bool>(ratioSupportData ?? new Dictionary<string, bool>(), StringComparer.Ordinal);
             KnownSourceColdStartReference.CurrentGameHasRatioData = CurrentGameHasRatioData;
+            InitTelemetry(pluginManager);
 
             _runtimeStore.LoadSurfaceSupport(out var surfaceSupportData);
             _normalizedEngine.SurfaceSupport.ImportAll(surfaceSupportData);
@@ -1000,8 +1001,11 @@ namespace QAdvanceFeedback
 
                 // 1.3.1: a game confirmed in an earlier session reads the ratio from frame one; any other gathers evidence.
                 _legacyEngine.RatioConfirmed = IsRatioConfirmed(gameId);
-                LegacyWheelLockSlipResult legacy = _legacyEngine.Compute(sample, thresholds, lockAggregation, slipAggregation, rawTelemetry);
+                // 1.3.2: the game's own Lock / Slip values, for a branch with no live wheel data.
+                LegacyWheelLockSlipResult legacy = _legacyEngine.Compute(sample, thresholds, lockAggregation, slipAggregation, rawTelemetry,
+                    ReadTelemetry(gameId, sample));
                 NoteRatioSupport(gameId, legacy.HasRatioData);
+                NoteTelemetry(gameId, legacy);   // before any identity below is formed
                 _publisher.UpdateRaw(legacy);
                 Nativeness.Update(BranchNativeness.ForLock(legacy.SelectedLockBranch), BranchNativeness.ForSlip(legacy.SelectedSlipBranch),
                     sample.Dt.HasValue ? sample.Dt.Value.TotalSeconds : 0.0);
@@ -1064,11 +1068,11 @@ namespace QAdvanceFeedback
                 Core.ShakeItEffects.ChannelSourceResolution lockResolved = Core.ShakeItEffects.ShakeItSourceResolution.Resolve(
                     lockRoute, true, frameTapValues, _lockWheelRead, ReadRawWheel, ReadConfiguredWheel,
                     lockRoute == Core.ShakeItEffects.ChannelSourceRoute.Configured ? ConfiguredSourceIdentity(_settings.Lock, true) : null,
-                    RawSourceFallback.RawIdentity(true), _shakeItAlgorithm.LockFingerprint);
+                    RawSourceFallback.EffectiveRawIdentity(true), _shakeItAlgorithm.LockFingerprint);
                 Core.ShakeItEffects.ChannelSourceResolution slipResolved = Core.ShakeItEffects.ShakeItSourceResolution.Resolve(
                     slipRoute, false, frameTapValues, _slipWheelRead, ReadRawWheel, ReadConfiguredWheel,
                     slipRoute == Core.ShakeItEffects.ChannelSourceRoute.Configured ? ConfiguredSourceIdentity(_settings.Slip, false) : null,
-                    RawSourceFallback.RawIdentity(false), _shakeItAlgorithm.SlipFingerprint);
+                    RawSourceFallback.EffectiveRawIdentity(false), _shakeItAlgorithm.SlipFingerprint);
 
                 Corners lockSources = lockResolved.Values;
                 Corners slipSources = slipResolved.Values;

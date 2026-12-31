@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using QAdvanceFeedback.Core.Telemetry;
 
 namespace QAdvanceFeedback.Core.RawCalculator
 {
@@ -122,7 +123,7 @@ namespace QAdvanceFeedback.Core.RawCalculator
         public LegacyWheelLockSlipResult Compute(
             ITelemetrySample sample, LegacyThresholds? thresholds = null,
             AggregationWeights? lockAggregation = null, AggregationWeights? slipAggregation = null,
-            RawWheelTelemetrySnapshot rawTelemetry = null)
+            RawWheelTelemetrySnapshot rawTelemetry = null, TelemetryChannelInput telemetry = null)
         {
             LegacyThresholds t = thresholds ?? LegacyThresholds.Defaults;
             AggregationWeights lockWeights = lockAggregation ?? AggregationWeights.LockDefaults;
@@ -177,8 +178,9 @@ namespace QAdvanceFeedback.Core.RawCalculator
             }
             else
             {
-                lockBranch = WheelSlipBranchSelector.Select(rawTelemetry, isLock: true);
-                slipBranch = WheelSlipBranchSelector.Select(rawTelemetry, isLock: false);
+                ObserveLiveness(rawTelemetry);
+                lockBranch = SelectBranch(rawTelemetry, isLock: true, telemetry?.Lock);
+                slipBranch = SelectBranch(rawTelemetry, isLock: false, telemetry?.Slip);
 
                 for (int i = 0; i < 4; i++)
                 {
@@ -196,6 +198,9 @@ namespace QAdvanceFeedback.Core.RawCalculator
                 // ordering, not a live-updating reference mid-computation.
                 FeedLearners(newFrame, rawTelemetry, groundSpeedOrFallback);
             }
+
+            ApplyTelemetry(telemetry, newFrame, groundSpeedOrFallback, ref lockBranch, lockNative, lockSignalKnown,
+                ref slipBranch, slipNative, slipSignalKnown);
 
             // WHICH BRANCHES THE TRIGGER-THRESHOLD GATE APPLIES TO. The driver-configurable pedal
             // threshold was designed and validated against exactly the two formulas that have no pedal
@@ -263,6 +268,83 @@ namespace QAdvanceFeedback.Core.RawCalculator
             return result;
         }
 
+        // ---------------------------------------------------------------- 1.3.2 TELEMETRY FALLBACK
+
+        [Flags]
+        private enum LiveInputs { None = 0, Slip = 1, Rps = 2, Speed = 4 }
+
+        /// <summary>The wheel arrays that carried a non-zero value this session, per game. A capability flag alone is no
+        /// evidence: SimHub's External Sim interface sets it over arrays it never writes.</summary>
+        private readonly Dictionary<string, LiveInputs> _live = new Dictionary<string, LiveInputs>(StringComparer.Ordinal);
+
+        private LiveInputs Live => _live.TryGetValue(_calibration.GameId ?? string.Empty, out LiveInputs live) ? live : LiveInputs.None;
+
+        private void ObserveLiveness(RawWheelTelemetrySnapshot raw)
+        {
+            LiveInputs before = Live, live = before;
+            for (int i = 0; i < 4; i++)
+            {
+                if (IsLive(WheelSlipRatio(raw, i))) live |= LiveInputs.Slip;
+                if (IsLive(WheelRotationRate(raw, i))) live |= LiveInputs.Rps;
+                if (IsLive(WheelSpeed(raw, i))) live |= LiveInputs.Speed;
+            }
+            if (live != before) _live[_calibration.GameId ?? string.Empty] = live;
+        }
+
+        private static bool IsLive(double? v) => v.HasValue && ClampMath.IsFinite(v.Value) && Math.Abs(v.Value) > 1e-9;
+
+        /// <summary>The capabilities' branch, unless it reads no live wheel data and the game's telemetry can replace it.
+        /// Without telemetry nothing changes, except that <see cref="WheelSlipBranchNames.DirectSlipFeedback"/> (no value of
+        /// its own) gives way to the next branch.</summary>
+        private string SelectBranch(RawWheelTelemetrySnapshot raw, bool isLock, Corners? telemetry)
+        {
+            string branch = WheelSlipBranchSelector.Select(raw, isLock);
+            if (telemetry.HasValue && (Live & InputOf(branch)) == LiveInputs.None) return WheelSlipBranchNames.Telemetry;
+            return branch == WheelSlipBranchNames.DirectSlipFeedback
+                ? WheelSlipBranchSelector.Select(raw, isLock, ignoreDirectMode: true)
+                : branch;
+        }
+
+        /// <summary>The wheel array a branch reads; none for the estimates.</summary>
+        private static LiveInputs InputOf(string branch)
+        {
+            switch (branch)
+            {
+                case WheelSlipBranchNames.PrecalibratedSlip:
+                case WheelSlipBranchNames.SlipData: return LiveInputs.Slip;
+                case WheelSlipBranchNames.Rps:
+                case WheelSlipBranchNames.RpsAndDummyRadius: return LiveInputs.Rps;
+                case WheelSlipBranchNames.WheelSpeedLock:
+                case WheelSlipBranchNames.WheelsSpeed: return LiveInputs.Speed;
+                default: return LiveInputs.None;
+            }
+        }
+
+        /// <summary>Fills in the channels that read the game's telemetry: its 0-100 value faded in from 0 to 20 km/h like the
+        /// Raw Telemetry tier. While Lock borrows a one-sided Slip, both read the same number, so braking belongs to Lock.</summary>
+        private static void ApplyTelemetry(TelemetryChannelInput telemetry, ITelemetryFrame newFrame, double? groundSpeedOrFallback,
+            ref string lockBranch, double[] lockNative, bool[] lockKnown, ref string slipBranch, double[] slipNative, bool[] slipKnown)
+        {
+            if (telemetry == null) return;
+            // No capability snapshot at all: both channels are estimates.
+            if (telemetry.Lock.HasValue && lockBranch == WheelSlipBranchNames.NoCapabilitiesSuppliedLockFallback)
+                lockBranch = WheelSlipBranchNames.Telemetry;
+            if (telemetry.Slip.HasValue && slipBranch == WheelSlipBranchNames.NoCapabilitiesSuppliedSlipFallback)
+                slipBranch = WheelSlipBranchNames.Telemetry;
+
+            bool onLock = lockBranch == WheelSlipBranchNames.Telemetry, onSlip = slipBranch == WheelSlipBranchNames.Telemetry;
+            double fadeIn = SpeedFadeIn(newFrame, groundSpeedOrFallback);
+            bool muteSlip = onLock && onSlip && telemetry.BrakeMutesSlip && newFrame?.BrakePercent >= RatioGatePedalPercent;
+            for (int i = 0; i < 4; i++)
+            {
+                if (onLock) { lockNative[i] = telemetry.Lock.Value[i] / 100.0 * fadeIn; lockKnown[i] = true; }
+                if (onSlip) { slipNative[i] = muteSlip ? 0.0 : telemetry.Slip.Value[i] / 100.0 * fadeIn; slipKnown[i] = true; }
+            }
+        }
+
+        private static double SpeedFadeIn(ITelemetryFrame newFrame, double? groundSpeedOrFallback) =>
+            MathHelpers.Offset(0.0, 20.0, Math.Abs(newFrame?.SpeedKmh ?? groundSpeedOrFallback ?? 0.0), true);
+
         private double ComputeBranchValue(
             string branch, bool isLock, int wheelIndex,
             ITelemetrySample sample, RawWheelTelemetrySnapshot raw, LegacyThresholds t, double? groundSpeedOrFallback)
@@ -292,9 +374,6 @@ namespace QAdvanceFeedback.Core.RawCalculator
                 return DispatchBranchFormulas.LockFromLearnedRotationRatio(
                     WheelRotationRate(raw, wheelIndex), newFrame?.SpeedKmh, oldFrame?.SpeedKmh, pool, t.LockSensibility);
             }
-
-            if (branch == WheelSlipBranchNames.DirectSlipFeedback)
-                return 0.0; // No signal exists for this branch on any title reaching it - a genuine zero, not a gap.
 
             if (branch == WheelSlipBranchNames.SlipData)
             {
@@ -365,9 +444,6 @@ namespace QAdvanceFeedback.Core.RawCalculator
 
             if (branch == WheelSlipBranchNames.Rps)
                 return WheelRotationRate(raw, wheelIndex).HasValue && newFrame?.SpeedKmh != null && oldFrame?.SpeedKmh != null;
-
-            if (branch == WheelSlipBranchNames.DirectSlipFeedback)
-                return true; // A permanent, documented characteristic of the branch/title (see ComputeBranchValue) - a real zero, not a per-frame absence.
 
             if (branch == WheelSlipBranchNames.SlipData)
                 return WheelSlipRatio(raw, wheelIndex).HasValue;
@@ -480,7 +556,7 @@ namespace QAdvanceFeedback.Core.RawCalculator
             bool braking = brake.HasValue ? brake.Value >= RatioGatePedalPercent : newFrame?.SpeedKmh < oldFrame?.SpeedKmh;
             bool onThrottle = !throttle.HasValue || throttle.Value >= RatioGatePedalPercent;
             double speedKmh = Math.Abs(newFrame?.SpeedKmh ?? groundSpeedOrFallback ?? 0.0);
-            double fadeIn = MathHelpers.Offset(0.0, 20.0, speedKmh, true);
+            double fadeIn = SpeedFadeIn(newFrame, groundSpeedOrFallback);
             Window(t.LockRatioStartPercent, t.LockRatioEndPercent, out double lockStart, out double lockEnd);
             Window(t.SlipRatioStartPercent, t.SlipRatioEndPercent, out double slipStart, out double slipEnd);
 

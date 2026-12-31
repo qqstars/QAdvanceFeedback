@@ -203,6 +203,18 @@ Slip Angle 的第 5 层是 `SlipAngleProjectedEngine`（同一个 `OutputProject
 
 **状态行**（`FallbackWarningViewModel.Evaluate`，标签页数据源区与 WheelLock / WheelSlip ShakeIt 面板共用同一条规则）：选择 Raw Telemetry 时始终显示——当前游戏被确认提供车轮速度 / 转速之前为橙色「正在使用后备计算」，确认之后为白色「读取滑移率」（若游戏是车速/转速估算，橙色时还会附上原来的估算警告）。Sensitivity Window 保留原来的橙色估算警告；ShakeIt / Viper / Custom 不显示。颜色由绑定 `IsWarning` / `FallbackWarningIsWarning` 的 `DataTrigger` 决定；数据来自可选的宿主能力 `IRatioSupportHost`（`QAdvanceFeedback.CurrentGameReportsWheelData`，与默认值使用同一个按游戏的字典）；两处显示时每秒刷新一次。
 
+### Wheel Lock/Slip 遥测 fallback（1.3.2）
+
+设计见 `docs/telemetry-fallback-design.md`。用于 `FeedbackData` 没有可用的抱死/打滑数据，但发布了 `GameRawData.WheelLock*` / `WheelSlip*` 的游戏（多为 External Sim）。
+
+- **位置。**第 3 层新增分支 `WheelSlipBranchNames.Telemetry`，在 `RawCalculatorEngine.SelectBranch` 中按通道选择。两种 Internal 类型以及 ShakeIt / Viper 的 Raw 回退都自动受益，不新增数据源类型。
+- **何时使用。**原有分支所读的数组（`WheelSlip`、`WheelRPS`、`WheelSpeed`）在本游戏中出现过非零值后，原有分支优先；能力标志不算证据。没有遥测时原有分支的输出不变，唯一例外是 `DirectSlipFeedback`（恒为 0）会被跳过，改用后面的分支。已确认提供车轮数据的游戏，Raw Telemetry 档位继续使用滑移率。
+- **读取。**`TelemetrySourceRuntime`（数据线程）读取属性，交给 `TelemetrySignalDetector`（量程、符号、何时确定），并返回每轮 0-100。`TelemetryRange` 做范围换算；`TelemetryExpression` 负责生成、识别并计算插件自己的 `Min(S, Max(0.0, 符号 * [属性]))`，所以只有用户自己的表达式才会运行表达式引擎。读取中断时保持 0.5 秒，之后整个通道回到原有分支。
+- **踏板。**Normalized 的触发阈值已经过滤两个通道。唯一的补充：抱死借用同一份打滑数据、且两者读同一符号时，刹车（2% 及以上）使打滑为 0，仅限插件自己写的来源。
+- **文件。**`QAdvanceFeedback.SlipAngleSource.json` 中该游戏条目的 `lock` / `slip`、`...Min` / `...Max`、`...ScriptType`、`...RangeAuto`。它们不属于 `SettingsText`，因此滑移角的学习键不变。检测到的来源在线程池中保存；保存前会检查文件，不会覆盖用户写的来源。`RangeAuto`：true = 全部由插件检测；false = 范围由用户在页面上设定，只继续判断正负号（`SignAuto`）；没有该字段 = 属于用户。
+- **学习。**`SourceIdentity.WithTelemetry` 通过 `RawSourceFallback.TelemetryMarker` 在 Raw / Raw Telemetry 标识后加上 `#tel=...`（来源、脚本类型、范围），引擎、页面和面板得到同一个键。
+- **界面。**`TelemetryRangeViewModel`（范围行）和 `FallbackWarningViewModel`（状态行），通过可选的宿主能力 `ITelemetryStateHost` / `ITelemetrySourceHost` 取数。
+
 ### Wheel Lock/Slip Projector：工作原理与设计原因
 
 `ProjectedWheelLockSlipEngine`（第 5 层）是唯一设计给硬件绑定使用的属性层。它存在的目的，是把「这有多严重，数值上」（第 4 层的职责）和「它究竟应该是什么样的体感」（这一层的职责）分开，让驾驶者可以只调整体感，而不必触碰底层的学习机制。

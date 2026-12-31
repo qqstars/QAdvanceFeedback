@@ -27,6 +27,8 @@ namespace MockHost.Views
                 var steps = new List<Tuple<string, Action>>
                 {
                     Step("plugin-settings", () => tabs.SelectedIndex = 0),
+                    // The value range of the game's own Lock telemetry (1.3.2); the same picture as above without one.
+                    Step("plugin-lock-telemetry", () => ScrollTo(window, "TelemetryRangePanel")),
                     Step("plugin-slip-angle", () => { tabs.SelectedIndex = 0; ShowPluginTab(window, "SlipAngleTab"); }),
                 };
                 foreach (EffectItemViewModel effect in shakeIt.Effects)
@@ -65,6 +67,16 @@ namespace MockHost.Views
             var host = (ContentControl)window.FindName("SettingsHost");
             var page = (host?.Content as FrameworkElement)?.FindName("Page") as FrameworkElement;
             if (page?.FindName("MainTabs") is TabControl inner && page.FindName(name) is TabItem item) inner.SelectedItem = item;
+        }
+
+        private static void ScrollTo(DependencyObject root, string name)
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            {
+                DependencyObject child = VisualTreeHelper.GetChild(root, i);
+                if (child is FrameworkElement e && e.Name == name) e.BringIntoView();
+                else ScrollTo(child, name);
+            }
         }
 
         private static Tuple<string, Action> Step(string name, Action show) => Tuple.Create(name, show);

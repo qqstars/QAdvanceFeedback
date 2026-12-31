@@ -51,16 +51,33 @@ namespace QAdvanceFeedback.Core.Normalized
             return identity + WindowMarker + Format(startPercent) + "-" + Format(endPercent);
         }
 
-        /// <summary><paramref name="identity"/> without its window and ratio markers - the source TYPE's base identity (the
-        /// same instance when it has neither).</summary>
+        /// <summary><paramref name="identity"/> without its window, ratio and telemetry markers - the source TYPE's base
+        /// identity (the same instance when it has none).</summary>
         public static string WithoutWindow(string identity)
         {
             if (string.IsNullOrEmpty(identity)) return identity;
             int at = identity.IndexOf(WindowMarker, System.StringComparison.Ordinal);
             int ratio = identity.IndexOf(RatioMarker, System.StringComparison.Ordinal);
             if (ratio >= 0 && (at < 0 || ratio < at)) at = ratio;
+            int telemetry = identity.IndexOf(TelemetryMarker, System.StringComparison.Ordinal);
+            if (telemetry >= 0 && (at < 0 || telemetry < at)) at = telemetry;
             return at < 0 ? identity : identity.Substring(0, at);
         }
+
+        /// <summary>
+        /// 1.3.2: the marker an Internal identity carries while its values come from the game's own telemetry
+        /// (docs\telemetry-fallback-design.md section 6). What follows it stands for the source and its range: another
+        /// source or range is another signal, and none of them mixes with the estimate's learning.
+        /// </summary>
+        public const string TelemetryMarker = "#tel=";
+
+        /// <summary><paramref name="identity"/> with the telemetry marker of <paramref name="telemetry"/> (unchanged when
+        /// that is empty).</summary>
+        public static string WithTelemetry(string identity, string telemetry) =>
+            string.IsNullOrEmpty(identity) || string.IsNullOrEmpty(telemetry) ? identity : identity + TelemetryMarker + telemetry;
+
+        public static bool HasTelemetryMarker(string identity) =>
+            !string.IsNullOrEmpty(identity) && identity.IndexOf(TelemetryMarker, System.StringComparison.Ordinal) >= 0;
 
         /// <summary>
         /// 1.3.1 (owner, 2026-11-29): the marker a Raw Telemetry identity carries once the game is CONFIRMED to report

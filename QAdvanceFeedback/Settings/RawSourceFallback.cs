@@ -48,6 +48,20 @@ namespace QAdvanceFeedback.Settings
         /// the identity has to move with the values.</summary>
         public static string RawIdentity(bool isLockChannel) => isLockChannel ? LockRawIdentity : SlipRawIdentity;
 
+        /// <summary>
+        /// 1.3.2: the telemetry marker of a channel (isLock, ratioTier) for the current game - null while that tier does not
+        /// read the game's own telemetry. Set by the plugin; read on the data and UI threads, so the engine, the page and the
+        /// panels key alike.
+        /// </summary>
+        public static System.Func<bool, bool, string> TelemetryMarker { get; set; } = (isLock, ratioTier) => null;
+
+        internal static string CurrentTelemetryMarker(bool isLockChannel, bool ratioTier) => TelemetryMarker?.Invoke(isLockChannel, ratioTier);
+
+        /// <summary>What a channel reading Raw learns under right now: <see cref="RawIdentity"/>, marked while Raw reads the
+        /// game's telemetry. (Migrations of older files use the unmarked one.)</summary>
+        public static string EffectiveRawIdentity(bool isLockChannel) =>
+            SourceIdentity.WithTelemetry(RawIdentity(isLockChannel), CurrentTelemetryMarker(isLockChannel, ratioTier: false));
+
         // ---------------------------------------------------------------- 1.3.1 Raw Telemetry
 
         private static readonly string LockRawTelemetryIdentity = SourceIdentity.Compute(
@@ -97,12 +111,12 @@ namespace QAdvanceFeedback.Settings
         /// <see cref="SharedInternalType"/>) - Raw's for Sensitivity Window, the Raw Telemetry one (with its window) otherwise.</summary>
         public static string InternalIdentity(WheelChannelSettings lockChannel, WheelChannelSettings slipChannel, bool isLockChannel)
         {
-            if (SharedInternalType(lockChannel, slipChannel) == SourceMode.Manual) return RawIdentity(isLockChannel);
+            if (SharedInternalType(lockChannel, slipChannel) == SourceMode.Manual) return EffectiveRawIdentity(isLockChannel);
             WheelChannelSettings channel = isLockChannel ? lockChannel : slipChannel;
-            return RawTelemetryIdentity(isLockChannel,
+            return SourceIdentity.WithTelemetry(RawTelemetryIdentity(isLockChannel,
                 channel?.RatioStartPercent ?? SourceIdentity.DefaultWindowStartPercent,
                 channel?.RatioEndPercent ?? SourceIdentity.DefaultWindowEndPercent,
-                KnownSourceColdStartReference.CurrentGameIsRatio());
+                KnownSourceColdStartReference.CurrentGameIsRatio()), CurrentTelemetryMarker(isLockChannel, ratioTier: true));
         }
 
         /// <summary>Whether the channel's four rows are exactly its Raw Telemetry properties.</summary>
@@ -142,7 +156,7 @@ namespace QAdvanceFeedback.Settings
         public static bool MatchesShippedPreset(string sourceIdentity, bool isLockChannel)
         {
             if (string.IsNullOrEmpty(sourceIdentity)) return false;
-            if (string.Equals(sourceIdentity, RawIdentity(isLockChannel), System.StringComparison.Ordinal)) return true;
+            if (string.Equals(SourceIdentity.WithoutWindow(sourceIdentity), RawIdentity(isLockChannel), System.StringComparison.Ordinal)) return true;
             if (string.Equals(SourceIdentity.WithoutWindow(sourceIdentity), RawTelemetryBaseIdentity(isLockChannel), System.StringComparison.Ordinal)) return true;
             string baseIdentity = Core.ShakeItEffects.ShakeItAlgorithmFingerprint.BaseIdentity(sourceIdentity);
             if (string.Equals(baseIdentity, Core.ShakeItEffects.ShakeItSourceResolution.ShakeItIdentity(isLockChannel), System.StringComparison.Ordinal))

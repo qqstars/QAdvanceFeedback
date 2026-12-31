@@ -62,6 +62,13 @@ namespace MockHost.Sim
         /// never sends (1.3.1: the plugin must never confirm such a game).</summary>
         public bool WheelDataReadsZero { get; set; }
 
+        // External Sim games (1.3.2, docs/telemetry-fallback-design.md): the values themselves come from the extra
+        // properties (DataCorePlugin.GameRawData.WheelLock* / WheelSlip*).
+        /// <summary>API V1: SimHub's slip scale is declared, so the game looks calibrated.</summary>
+        public bool DeclaresSlipScale { get; set; }
+        /// <summary>API V3: the game claims its lock and slip values can be used as they are.</summary>
+        public bool DirectLockSlip { get; set; }
+
         /// <summary>Extra SimHub properties by full name (DataCorePlugin.GameRawData.X), already parsed to
         /// double / bool / string.</summary>
         [JsonIgnore]

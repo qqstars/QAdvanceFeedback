@@ -59,6 +59,7 @@ namespace QAdvanceFeedback.Ui.ViewModels
             Rows = new[] { new SourceRowViewModel(this, 0), new SourceRowViewModel(this, 1),
                            new SourceRowViewModel(this, 2), new SourceRowViewModel(this, 3) };
             Algorithm = new ShakeItAlgorithmViewModel(isLock);
+            TelemetryRange = new TelemetryRangeViewModel(() => Ctx.Host as ITelemetrySourceHost, () => Ctx.Host.CurrentGameId, isLock);
             Algorithm.Edited += (field, value) => OnAlgorithmEdited();
             ToggleViperGameCommand = new RelayCommand(ToggleViperGame);
             RefreshCommand = new RelayCommand(Refresh);
@@ -106,6 +107,9 @@ namespace QAdvanceFeedback.Ui.ViewModels
         /// <summary>The orange "fallback estimate" warning: the APPLIED source is Plugin Internal and the
         /// selected branch is an estimate (what the engine reads now, not the draft).</summary>
         public FallbackWarningViewModel FallbackWarning { get; } = new FallbackWarningViewModel();
+
+        /// <summary>The value range of the game's own telemetry (1.3.2), while the APPLIED source reads it.</summary>
+        public TelemetryRangeViewModel TelemetryRange { get; }
 
         public RelayCommand ToggleViperGameCommand { get; }
 
@@ -248,7 +252,7 @@ namespace QAdvanceFeedback.Ui.ViewModels
         {
             get
             {
-                if (_shadowing) return RawSourceFallback.RawIdentity(IsLock);
+                if (_shadowing) return RawSourceFallback.EffectiveRawIdentity(IsLock);
                 WheelChannelSettings ch = Channel;
                 if (ch == null) return null;
                 var shown = new WheelChannelSettings
@@ -381,9 +385,14 @@ namespace QAdvanceFeedback.Ui.ViewModels
 
         /// <summary>The warning follows the applied source and the branch nativeness (refreshed once a second
         /// while the tab is shown).</summary>
-        public void RefreshFallbackWarning() =>
+        public void RefreshFallbackWarning()
+        {
+            TelemetryUiState telemetry = TelemetryUiState.For(Ctx.Host as ITelemetryStateHost, Saved, IsLock);
             FallbackWarning.Refresh(Saved?.SourceMode, IsLock ? Ctx.Host.CurrentLockNativeness : Ctx.Host.CurrentSlipNativeness,
-                (Ctx.Host as IRatioSupportHost)?.CurrentGameHasRatioData == true);
+                (Ctx.Host as IRatioSupportHost)?.CurrentGameHasRatioData == true, telemetry, IsLock,
+                (Ctx.Host as ITelemetryStateHost)?.ReadsSimHubSlip(IsLock) == true);
+            TelemetryRange.Refresh(telemetry);
+        }
 
         private void AfterSourceEdit()
         {
